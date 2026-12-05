@@ -1,3 +1,5 @@
+import { is_siglus_header } from "./visual-novel/siglus-pack";
+import { archive_type, contains_scene_scripts } from "./visual-novel/archive-format";
 import { is_preparation_path, GameSourceConflictError } from "./source-file-paths";
 import { GAME_ASSET_EXTENSIONS } from "../../shared/project/project-asset-paths";
 import path from "node:path";
@@ -13,11 +15,12 @@ export type SourceIdentity =
 export type DiscoveredSource = ProjectSourceFileEntry &
   Readonly<{
     source: SourceIdentity;
+    siglus_root?: string;
     from_container?: true; // 单资产目标只接受直接选中的文件或已识别的游戏入口。
   }>;
 
 /** 目录发现和原稿解析共用扩展名。JSON 的具体格式由内容决定。 */
-export const SOURCE_FILE_TYPES: ReadonlyMap<string, ItemFileType | null> = new Map([
+const SOURCE_FILE_TYPES: ReadonlyMap<string, ItemFileType | null> = new Map([
   [".txt", "TXT"],
   [".md", "MD_V2"],
   [".ass", "ASS"],
@@ -26,12 +29,22 @@ export const SOURCE_FILE_TYPES: ReadonlyMap<string, ItemFileType | null> = new M
   [".vtt", "VTT"],
   [".lrc", "LRC"],
   [".epub", "EPUB"],
+  [".cst", "CATSYSTEM2"],
+  [".ast", "ARTEMIS"],
+  [".asb", "ARTEMIS"],
   [".rpy", "RENPY_RPY"],
   [".generic", "GENERIC"],
   [".media", "MEDIA"],
   [".image", "IMAGE"],
   [".json", null],
 ]);
+
+export function source_file_type(file: string) {
+  const name = path.basename(file).toLowerCase();
+  if (name === "scene.pck") return "SIGLUS";
+  if (name.endsWith(".artemis.txt")) return "ARTEMIS";
+  return archive_type(name) ?? SOURCE_FILE_TYPES.get(path.extname(name));
+}
 
 /** 显式选择检查候选祖先，递归扫描只检查当前目录，按保留名称停止下探。 */
 function find_managed_directory(
@@ -125,6 +138,36 @@ export function assert_source_identities(entries: readonly DiscoveredSource[], f
   }
 }
 
+/** Siglus installations may have other .pck resources that resemble Godot inputs by name. */
+function find_siglus_packs(root: string, fs: NativeFs, explicit: boolean, signal?: AbortSignal) {
+  const children = fs.read_dirents(root);
+  const marker = children.some(
+    (child) =>
+      child.isFile() &&
+      (/^(siglusengine.*\.exe|gameexe\.dat)$/iu.test(child.name) ||
+        (explicit && /\.exe$/iu.test(child.name)) ||
+        (child.name.toLowerCase() === "scene.pck" &&
+          is_siglus_header(fs.read_prefix(path.join(root, child.name), 92)))),
+  );
+  const packs: string[] = [];
+  if (!marker) return packs;
+  function visit(dir: string) {
+    signal?.throwIfAborted();
+    for (const child of fs.read_dirents(dir).sort((a, b) => a.name.localeCompare(b.name))) {
+      const full = path.join(dir, child.name);
+      if (child.isDirectory() && !is_preparation_path(child.name)) visit(full);
+      if (
+        child.isFile() &&
+        child.name.toLowerCase() === "scene.pck" &&
+        is_siglus_header(fs.read_prefix(full, 92))
+      )
+        packs.push(full);
+    }
+  }
+  visit(root);
+  return packs;
+}
+
 /** 递归发现保留具体身份；单个坏来源不会阻断其他输入或目录中的兄弟来源。 */
 export async function discover_sources(
   source_paths: readonly string[],
@@ -155,6 +198,35 @@ export async function discover_sources(
     const key = fs.to_identity_path(source_path);
     if (visited.has(key)) return;
     visited.add(key);
+    try {
+      if (fs.exists(source_path) && fs.stat(source_path).isDirectory()) {
+        const packs = find_siglus_packs(source_path, fs, explicit, signal);
+        if (packs.length) {
+          for (const pack of packs) {
+            const identity = fs.to_identity_path(pack);
+            if (visited.has(identity)) continue;
+            visited.add(identity);
+            entries.push({
+              source_path: pack,
+              file_path: path.relative(path.dirname(source_root), pack),
+              file_type: "SIGLUS",
+              source: { kind: "file" },
+              siglus_root: path.resolve(source_root),
+              from_container: true,
+            });
+          }
+          return;
+        }
+      }
+    } catch (error) {
+      signal?.throwIfAborted();
+      entries.push({
+        source_path,
+        file_path: path.basename(source_path),
+        source: { kind: "failure", error },
+      });
+      return;
+    }
     const entry = await read_source(source_path, fs, signal);
     try {
       const directory = fs.exists(source_path) && fs.stat(source_path).isDirectory();
@@ -173,7 +245,14 @@ export async function discover_sources(
         return;
       }
       if (entry.source.kind === "file") {
-        if (!SOURCE_FILE_TYPES.has(path.extname(source_path).toLowerCase())) return;
+        if (source_file_type(source_path) === undefined) return;
+        const archive = archive_type(source_path);
+        if (
+          !explicit &&
+          archive &&
+          !(await contains_scene_scripts(source_path, fs, archive, signal))
+        )
+          return;
         // 只有普通目录才会递归到子项，沿用入口目录名及其下的路径。
         if (!explicit) entry.file_path = path.relative(path.dirname(source_root), source_path);
       }
@@ -187,7 +266,36 @@ export async function discover_sources(
     }
     entries.push(explicit ? entry : { ...entry, from_container: true });
   }
-  for (const source of source_paths) if (source.trim()) await visit(source, source);
+  for (const source of source_paths) {
+    if (!source.trim()) continue;
+    const first = entries.length;
+    await visit(source, source);
+    // A selected installation contains configuration TXT/JSON and launchers alongside the game data.
+    // Limit this folder to its VN sources once a script-bearing archive identifies the installation.
+    const batch = entries.slice(first);
+    const engines = new Set(
+      batch.flatMap((entry) => {
+        const type = archive_type(entry.source_path);
+        return entry.from_container && entry.source.kind === "file" && type ? [type] : [];
+      }),
+    );
+    if (
+      engines.size &&
+      !batch.some((entry) => entry.source.kind === "game") &&
+      fs.read_dirents(source).some((child) => child.isFile() && /\.exe$/iu.test(child.name))
+    ) {
+      entries.length = first;
+      for (const entry of batch) {
+        const type = source_file_type(entry.source_path);
+        if (
+          entry.source.kind === "failure" ||
+          ((type === "CATSYSTEM2" || type === "ARTEMIS") && engines.has(type))
+        )
+          entries.push(entry);
+        else visited.delete(fs.to_identity_path(entry.source_path)); // An explicit sibling input still owns its file.
+      }
+    }
+  }
   assert_source_identities(entries, fs);
   const roots = entries.flatMap(({ source }) =>
     source.kind === "game" ? [fs.to_identity_path(source.game.root)] : [],

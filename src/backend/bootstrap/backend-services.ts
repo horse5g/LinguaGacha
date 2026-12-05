@@ -1,3 +1,4 @@
+import { configure_scene_tools } from "../file/visual-novel/scene-tools";
 import type { AgentChatSnapshot } from "../../shared/agent";
 import { ModelProviderCatalog } from "../model/model-provider-catalog";
 import { randomUUID } from "node:crypto";
@@ -69,6 +70,7 @@ import {
 const BATCH_TASK_SNAPSHOT_EVENT_TOPIC = "batch_task.snapshot_changed";
 
 export interface BackendServicesOptions {
+  binDirectory?: string;
   backendParsersDirectory?: string; // 入口注入的 Backend 解析器目录
   fontsDirectory: string;
 
@@ -156,6 +158,7 @@ export class BackendServices<Agent extends ProjectAgentLifecycle = ProjectAgentL
   public openAgent?: (project: OpenProject<Agent>) => Promise<Agent>;
 
   public constructor(private readonly options: BackendServicesOptions) {
+    configure_scene_tools(options.binDirectory);
     if (options.backendParsersDirectory) {
       configure_javascript_parser(options.backendParsersDirectory);
       configure_rgss_parser(options.backendParsersDirectory);

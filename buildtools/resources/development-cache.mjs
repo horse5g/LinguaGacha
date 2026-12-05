@@ -16,6 +16,7 @@ export async function read_development_inputs(root) {
     "buildtools/builder/archive-cache.mjs",
     "buildtools/builder/native-tools.mjs",
     "buildtools/builder/uv.mjs",
+    "buildtools/builder/scene-tools.mjs",
     "package.json",
     "package-lock.json",
   ])

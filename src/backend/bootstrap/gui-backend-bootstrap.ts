@@ -130,6 +130,7 @@ export class GuiBackendBootstrap {
         logManager: resources.logManager,
         publishEvent: (topic, payload) => event_stream.publish(topic, payload),
         openOutputFolder: this.options.openDirectory,
+        binDirectory: this.options.resources.binDirectory,
         backendParsersDirectory: this.options.resources.backendParsersDirectory,
         fontsDirectory: this.options.resources.fontsDirectory,
         workerExecution: this.options.workerExecution,

@@ -1,3 +1,4 @@
+import { createRequire } from "node:module";
 import { defineConfig } from "electron-vite";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
@@ -19,6 +20,8 @@ export default defineConfig(({ command }) => {
     : false;
   return {
     main: {
+      // Bundle the implementation. The Node ESM wrapper resolves a sibling file at runtime.
+      resolve: { alias: { resedit: createRequire(import.meta.url).resolve("resedit") } },
       define: {
         __PI_MODEL_DATA_GENERATED_AT__: JSON.stringify(pi_model_data_generated_at),
       },

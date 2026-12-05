@@ -1,3 +1,7 @@
+import { prepare_siglus_source } from "./visual-novel/siglus-source";
+import { archive_type, convert_archive } from "./visual-novel/archive-format";
+import { convert_siglus } from "./visual-novel/siglus-format";
+import { convert_scene } from "./visual-novel/scene-format";
 import { GenericFormat } from "./generic/generic-format";
 import { MediaFormat } from "./media/media-format";
 import { PACKAGE_ITEMS_MEMBER } from "./shared/package-items";
@@ -19,7 +23,7 @@ import {
   discover_source,
   discover_sources,
   assert_source_identities,
-  SOURCE_FILE_TYPES,
+  source_file_type,
   type DiscoveredSource,
 } from "./source-discovery";
 import type { GamePrepareExecution } from "./shared/game/prepare-worker";
@@ -53,6 +57,12 @@ import {
 export class FileFormatService {
   /** 文件重置由格式决定翻译资格，工程服务不解释私有定位。 */
   public static default_status(item: Pick<Item, "file_type" | "extra_field">): ItemStatus {
+    if (
+      item.file_type === "SIGLUS" &&
+      is_json_record(item.extra_field) &&
+      item.extra_field.kind === "3"
+    )
+      return "EXCLUDED";
     if (is_game_file_type(item.file_type)) return GAME_ENGINES[item.file_type].default_status(item);
     return "NONE";
   }
@@ -118,9 +128,7 @@ export class FileFormatService {
       };
     const extension = path.extname(file_path).toLowerCase();
     const type =
-      (file_type === "NONE" ? undefined : file_type) ??
-      SOURCE_FILE_TYPES.get(extension) ??
-      undefined;
+      (file_type === "NONE" ? undefined : file_type) ?? source_file_type(file_path) ?? undefined;
     if (
       type === "KVJSON" ||
       type === "MESSAGEJSON" ||
@@ -146,6 +154,24 @@ export class FileFormatService {
     }
     if (type === "IMAGE")
       return { file_type: "IMAGE", ...(await this.image.read(content, file_path)) };
+    if (type === "SIGLUS")
+      return {
+        file_type: type,
+        items: (await convert_siglus(content, file_path, undefined, signal)).items,
+      };
+    if (type === "CATSYSTEM2" || type === "ARTEMIS")
+      return {
+        file_type: type,
+        items: (
+          await (archive_type(file_path) ? convert_archive : convert_scene)(
+            type,
+            content,
+            file_path,
+            undefined,
+            signal,
+          )
+        ).items,
+      };
     const formats = {
       GENERIC: this.generic,
       MEDIA: this.media,
@@ -206,8 +232,7 @@ export class FileFormatService {
       const resolved = await discover_source(entry.source_path, this.native_fs, signal);
       // 正式提交与预览使用同一来源格式范围，避免直接提交时把未知文件保存为 NONE。
       const unsupported_file =
-        resolved.source.kind === "file" &&
-        !SOURCE_FILE_TYPES.has(path.extname(resolved.source_path).toLowerCase());
+        resolved.source.kind === "file" && source_file_type(resolved.source_path) === undefined;
       // 游戏容器只能由同一引擎的来源形成，身份不符时来源无法交付目标资产的原稿。
       const mismatched =
         resolved.source.kind !== "failure" &&
@@ -356,8 +381,31 @@ export class FileFormatService {
         });
       return { ...captured, directory_changed, diagnostics };
     }
+    const original = this.native_fs.read_file(entry.source_path);
+    if (
+      path.basename(entry.source_path).toLowerCase() === "scene.pck" &&
+      source_file_type(file_path) === "SIGLUS"
+    ) {
+      // Import confirmation retains the relative project path but may rediscover the physical file alone.
+      let root = path.dirname(path.resolve(entry.source_path));
+      const parts = file_path.split(/[\\/]/u).slice(0, -1);
+      for (
+        let i = parts.length - 1;
+        i > 0 && path.basename(root).toLowerCase() === parts[i]!.toLowerCase();
+        i--
+      )
+        root = path.dirname(root);
+      const content = await prepare_siglus_source(
+        original,
+        entry.source_path,
+        entry.siglus_root ?? root,
+        this.native_fs,
+        signal,
+      );
+      return { content, directory_changed: false, diagnostics: [] };
+    }
     return {
-      content: this.native_fs.read_file(entry.source_path),
+      content: original,
       directory_changed: false,
       diagnostics: [],
     };
@@ -384,6 +432,34 @@ export class FileFormatService {
     await this.write_subtitles(items, context);
     await this.kvjson.write_to_path(items, paths, asset_reader);
     await this.write_messagejson(items, context);
+    for (const type of ["CATSYSTEM2", "ARTEMIS", "SIGLUS"] as const) {
+      const groups = group_items(items, type);
+      for (const file of context.source_files) {
+        if (file.file_type !== type) continue;
+        const bytes = await asset_reader(file.path);
+        if (bytes === null)
+          throw new AppError("file.not_found", { public_details: { file: file.path } });
+        const group = groups.get(file.path) ?? [];
+        if (type !== "SIGLUS" && archive_type(file.path)) {
+          const archive = await convert_archive(type, bytes, file.path, group);
+          if (archive.changed)
+            await this.native_fs.write_file(
+              path.join(paths.translated_path, file.path),
+              archive.bytes,
+            );
+          continue;
+        }
+        const output =
+          type === "SIGLUS"
+            ? await convert_siglus(bytes, file.path, group)
+            : await convert_scene(type, bytes, file.path, group);
+        if ("changed" in output && !output.changed && path.dirname(file.path) !== ".") continue;
+        await this.native_fs.write_file(
+          path.join(paths.translated_path, file.path),
+          Buffer.from(output.bytes),
+        );
+      }
+    }
     if (writeback_path !== undefined) {
       const formats = [
         ["GENERIC", this.generic],

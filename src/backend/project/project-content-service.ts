@@ -1,7 +1,6 @@
 import { image_record_identities } from "../file/image/image-format";
 import { read_image_package } from "../file/image/image-package";
 import { resolve_app_locale } from "../../domain/app-language";
-import path from "node:path";
 import type { AppSettingService } from "../app/app-setting-service";
 import type {
   SourceInspection,
@@ -11,7 +10,7 @@ import type {
 } from "../../shared/project-file-changes";
 import type { ProjectDataSection, ProjectDataSectionRevisions } from "../../shared/project-event";
 import { resolve_project_file_layout, type ProjectFileUpdate } from "./project-file-layout";
-import { SOURCE_FILE_TYPES, type DiscoveredSource } from "../file/source-discovery";
+import { source_file_type, type DiscoveredSource } from "../file/source-discovery";
 import { GameDirectoryOperations } from "../file/shared/game/game-directory-operations";
 import type { GodotPackOrder } from "../../shared/godot";
 import { godot_pack_preview, read_godot_pack_orders } from "../file/godot/source";
@@ -166,7 +165,7 @@ export class ProjectContentService {
               file_type:
                 source.kind === "game"
                   ? source.file_type
-                  : (SOURCE_FILE_TYPES.get(path.extname(entry.source_path).toLowerCase()) ?? null),
+                  : (source_file_type(entry.source_path) ?? null),
             });
             if (source.kind === "game" && source.file_type === "GODOT")
               inspection.godot_packs.push(godot_pack_preview(source.game));

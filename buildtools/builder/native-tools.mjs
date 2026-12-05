@@ -4,6 +4,7 @@ import path from "node:path";
 import { Arch } from "electron-builder";
 import { extract } from "tar";
 import { ensure_cached_archive } from "./archive-cache.mjs";
+import { deploy_scene_tools } from "./scene-tools.mjs";
 import { deploy_uv } from "./uv.mjs";
 
 const GO_ARCH = { x64: "amd64", arm64: "arm64" }; // Node 架构名到 Go GOARCH 映射
@@ -58,6 +59,7 @@ export async function deploy_bundled_tools({ root, resourcesDirectory, platform,
     arch,
     binary: path.join(binDirectory, platform === "win32" ? "supervisor.exe" : "supervisor"),
   });
+  await deploy_scene_tools({ binDirectory, platform, arch });
   await deploy_uv({ root, binDirectory, platform, arch });
   if (platform === "win32") {
     await build_native_tool({

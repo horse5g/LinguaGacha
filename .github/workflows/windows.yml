@@ -1,0 +1,54 @@
+name: Build Windows x64
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+          cache: npm
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: buildtools/builder/supervisor/go.mod
+          cache-dependency-path: buildtools/builder/**/go.mod
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install dependencies
+        run: npm ci
+      - name: Build portable ZIP
+        shell: pwsh
+        run: |
+          $version = (Get-Content version.txt -Raw).Trim()
+          npm version $version --no-git-tag-version --allow-same-version
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm run build -- --win zip --x64 --publish never
+      - name: Test packaged visual novel tools
+        shell: pwsh
+        run: |
+          $version = (Get-Content version.txt -Raw).Trim()
+          $package = "build/release/$version/LinguaGacha_v${version}_Windows_x64.zip"
+          Expand-Archive -LiteralPath $package -DestinationPath "$env:RUNNER_TEMP/lg-package"
+          $app = Get-ChildItem "$env:RUNNER_TEMP/lg-package" -Recurse -File -Filter app.asar | Select-Object -First 1
+          if (!$app) { throw "Packaged app.asar is missing" }
+          $env:LINGUAGACHA_TEST_RESOURCES = $app.DirectoryName
+          npx --no-install vitest run --config buildtools/vitest/vitest.config.ts src/backend/file/visual-novel
+      - name: Upload portable ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: LinguaGacha-Windows-x64
+          path: build/release/*/LinguaGacha_v*_Windows_x64.zip
+          if-no-files-found: error
+          compression-level: 0
