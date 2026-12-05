@@ -82,6 +82,29 @@
   - [Best Practices for High-Quality Translation of RPGMAKER Engine Games](https://github.com/neavo/LinguaGacha/wiki/BestPracticeForRPGMakerEN)
 - You can find more details on each feature in the [Wiki](https://github.com/neavo/LinguaGacha/wiki)
 
+## Visual novel scene files
+
+Select the game folder or individual archives as project sources, translate the scene rows in the Workbench, then generate translated files.
+
+| Engine | Project source | Generated file |
+| --- | --- | --- |
+| CatSystem2 archives | Game folder with KIF `.int` files | Replacement `.int` for each edited archive, including encrypted KIF |
+| Artemis archives | Game folder with PF2, PF6 or PF8 `.pfs` or numbered `.pfs.001` files | Replacement archive with the original name and version |
+| CatSystem2 | Unpacked `.cst` scene | Translated `.cst`, with dialogue, speaker names and choice text |
+| Artemis | Unpacked `.ast` or `.asb` scene | Translated script in the same format |
+| Artemis text scripts | Copy the script with a `.artemis.txt` suffix to select the Artemis parser | Restore its original filename when installing the translation |
+| SiglusEngine | Game folder containing `Scene.pck`, or the package itself | Replacement `Scene.pck` at its game-relative path |
+
+For a folder import, copy the contents of the generated game-named folder into a backup copy of the matching game installation. For example, `translated/My Game/Data/scene.int` goes to `My Game/Data/scene.int`. Each replacement contains the translated scripts and the archive's other members. Archives with no edited scripts are omitted. Encrypted CatSystem2 scenes appear with numbered tags such as `scene-12.cst`; their original directory entries are retained for the game. CatSystem2 scene text uses the codec's default CP932 encoding.
+
+Artemis archives expose `.ast`, `.asb`, `.artemis.txt`, and `.txt` scenes under `script`, `scripts`, or `scenario` directories. Numbered PFS files must each contain their own archive directory.
+
+Siglus scene names appear as row tags. Dialogue and speaker rows are eligible for translation. The codec also exposes other strings, which can include choices, resource names and script identifiers. These rows start excluded and can be enabled individually in proofreading. The bundled Siglus CLI uses Python 3.12 or newer through uv. Install Python before first use on an offline computer. For folder imports, LinguaGacha finds scene packages recursively and checks for key material embedded in the package, in `key.txt` or `暗号.dat`, or in a matching `SiglusEngine*.exe` beside the package or up to the selected game root. It checks a candidate against a scene before saving it. Executables are read as data. The project keeps the resolved key and profile so it can generate a patch after the installation moves. Share the generated patch if you want to distribute just the translated package.
+
+LinguaGacha recognizes the documented engine versions 1.1.140.4 and 1.1.137.0. When embedded source is available and the version is unknown, it asks the codec to rebuild and compare profiles. It uses profile 0 when there is insufficient evidence. For another known profile or a separate key file, set `LG_SIGLUS_PROFILE` or `LG_SIGLUS_KEY_FILE` before importing the game. Re-import the original package to change a saved selection.
+
+Codec versions and supported variants are documented upstream. [msg-tool v0.4.0-alpha.3](https://github.com/lifegpc/msg-tool/tree/v0.4.0-alpha.3) · [Siglus scene utility](https://github.com/Jirehlov/SiglusSceneScriptUtility)
+
 ## 📅 Recent Updates
 - 20261204 v0.145.1
   - New `Model Management` system

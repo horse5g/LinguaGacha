@@ -1,3 +1,4 @@
+import { is_siglus_header } from "../visual-novel/siglus-pack";
 import { GODOT_PACK_ORDER_REFRESH_ACTION } from "../../../shared/godot";
 import { is_json_record } from "../../../domain/json";
 import { godot_member_kind, is_translation_type } from "./member";
@@ -60,13 +61,24 @@ function is_empty_pack(file: string, fs: NativeFs): boolean {
   );
 }
 
+function is_siglus_pack(file: string, fs: NativeFs) {
+  return (
+    path.basename(file).toLowerCase() === "scene.pck" && is_siglus_header(fs.read_prefix(file, 92))
+  );
+}
+
 /** 坏包也保留游戏目录身份，防止递归导入其中的普通文件。 */
 export function is_godot_root(root: string, fs: NativeFs): boolean {
   return (
     fs.exists(path.join(root, "project.binary")) ||
     fs
       .read_dirents(root)
-      .some((entry) => entry.isFile() && path.extname(entry.name).toLowerCase() === ".pck")
+      .some(
+        (entry) =>
+          entry.isFile() &&
+          path.extname(entry.name).toLowerCase() === ".pck" &&
+          !is_siglus_pack(path.join(root, entry.name), fs),
+      )
   );
 }
 
@@ -91,7 +103,7 @@ export async function discover_godot_source(
     if (extension !== ".pck" && extension !== ".exe") continue;
     const file = path.join(root, entry.name);
     assert_regular_path(file, fs);
-    if (extension === ".pck" && is_empty_pack(file, fs)) continue;
+    if (extension === ".pck" && (is_empty_pack(file, fs) || is_siglus_pack(file, fs))) continue;
     let handle: Awaited<ReturnType<NativeFs["open_file"]>> | undefined;
     try {
       handle = await fs.open_file(file, "r");

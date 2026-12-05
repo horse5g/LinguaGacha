@@ -46,6 +46,7 @@ export async function run_cli_command(
       logManager: resources.logManager,
       publishEvent: () => undefined,
       openOutputFolder: async () => undefined,
+      binDirectory: app_resources.binDirectory,
       backendParsersDirectory: app_resources.backendParsersDirectory,
       fontsDirectory: app_resources.fontsDirectory,
       workerExecution: worker_execution,
