@@ -3,7 +3,10 @@ import type { LocaleMessageSchema } from "../../types";
 
 export const ko_kr_model_page = {
   antigravity: {
-    suspended_tooltip: "위험 점검 중으로 이 공급자는 일시 중단되었습니다",
+    configure: "클릭하여 설정",
+    checking: "확인 중 …",
+    setup_instruction:
+      "먼저 Antigravity CLI를 설치하고 로그인하세요 …\n그런 다음 LinguaGacha를 다시 시작하여 Antigravity 공급자를 활성화하세요 …",
   },
   auth: {
     open_login_page: "로그인 페이지 열기",
@@ -20,6 +23,7 @@ export const ko_kr_model_page = {
     llm_user: { description: "직접 관리하는 범용 모델 공급자" },
   },
   action: {
+    open_download_page: "다운로드 페이지 열기",
     settings: "설정",
     reset: "초기화",
     delete: "삭제",
@@ -86,16 +90,18 @@ export const ko_kr_model_page = {
       default: "기본값 유지",
     },
     context_window: {
-      title: "컨텍스트 창",
-      description: "AGENT 작업에만 적용, 0 = 자동",
+      title: "모델 컨텍스트 창",
+      description:
+        "모델 고유 속성입니다. 신중히 설정하세요. 잘못된 값은 요청 오류를 유발합니다(단위: Token, 0 = 자동)",
     },
     max_output_tokens: {
-      title: "최대 출력 길이",
-      description: "AGENT 작업에만 적용, 0 = 자동",
+      title: "모델 최대 출력 길이",
+      description:
+        "모델 고유 속성입니다. 신중히 설정하세요. 잘못된 값은 요청 오류를 유발합니다(단위: Token, 0 = 자동)",
     },
     name: {
       title: "표시 이름",
-      description: "앱에서 이 공급자를 구분하는 데 사용합니다",
+      description: "앱 내 식별에 사용합니다",
       placeholder: "표시 이름 입력 …",
     },
     api_url: {
@@ -118,12 +124,13 @@ export const ko_kr_model_page = {
       description: "모델의 생각 동작을 설정합니다. 생각 시간과 사용량에 영향을 줍니다",
     },
     input_token_limit: {
-      title: "입력 Token 제한",
-      description: "작업별 입력 텍스트의 최대 Token 수",
+      title: "일괄 번역 작업 청크 크기",
+      description: "각 작업에서 전송하는 원문 길이를 제어합니다(단위: Token)",
     },
     output_token_limit: {
-      title: "출력 Token 제한",
-      description: "작업별 출력 텍스트의 최대 Token 수, 0 = 자동",
+      title: "일괄 요청 작업 출력 상한",
+      description:
+        "모델 저하로 인한 무한 출력이 일괄 요청·번역 대기열을 막는 것을 방지합니다(단위: Token, 0 = 자동)",
     },
     rpm_limit: {
       title: "분당 요청 수 제한(RPM)",

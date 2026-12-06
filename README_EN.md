@@ -106,11 +106,11 @@ LinguaGacha recognizes the documented engine versions 1.1.140.4 and 1.1.137.0. W
 Codec versions and supported variants are documented upstream. [msg-tool v0.4.0-alpha.3](https://github.com/lifegpc/msg-tool/tree/v0.4.0-alpha.3) · [Siglus scene utility](https://github.com/Jirehlov/SiglusSceneScriptUtility)
 
 ## 📅 Recent Updates
-- 20261204 v0.145.1
+- 20261206 v0.145.5
   - New `Model Management` system
     - Support for `Antigravity` [#1161](../../issues/1161)
     - Support for custom `search models` [#1163](../../issues/1163)
-  - Fixes and improvements [#1159](../../issues/1159) [#1165](../../issues/1165) [#1169](../../issues/1169) [#1171](../../issues/1171) [#1172](../../issues/1172) [#1173](../../issues/1173) [#1175](../../issues/1175)
+  - Fixes and improvements [#1159](../../issues/1159) [#1165](../../issues/1165) [#1169](../../issues/1169) [#1171](../../issues/1171) [#1172](../../issues/1172) [#1173](../../issues/1173) [#1175](../../issues/1175) [#1179](../../issues/1179)
 
 ## ❓ FAQ
 - Can I translate without `AGENT`\
