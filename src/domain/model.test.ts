@@ -59,12 +59,11 @@ describe("模型配置", () => {
     expect(model).toMatchObject({
       id: "generated-id",
       request: { extra_headers: { "X-Trace": "1" }, extra_headers_custom_enable: true },
-      threshold: { concurrency_limit: 2 },
+      threshold: { concurrency_limit: 2, output_token_limit: 0 },
       thinking: { level: "OFF" },
       generation: { temperature: 0.1, top_p_custom_enable: true },
       agent: { context_window: 288_000, max_output_tokens: 32_000 },
     });
-    expect(model.threshold.output_token_limit).toBeGreaterThan(0);
     expect(model.request).not.toHaveProperty("unknown");
     expect(model.generation).not.toHaveProperty("presence_penalty");
   });
@@ -93,6 +92,70 @@ describe("模型配置", () => {
     expect(empty.id).toMatch(/^id-/u);
     expect(empty.models).toHaveLength(1);
     expect(empty.models[0]!.model_id).toBe("default-model");
+
+    // 存量 ACP 持久化配置归一化时显式回显模板占位连接，并清零自定义头/体、手动限流、输出上限与采样开关。
+    const acp = normalize_provider_config(
+      {
+        id: "antigravity",
+        api_url: "",
+        api_key: "",
+        models: [
+          {
+            id: "ag-1",
+            model_id: "gemini-4-hydrogen",
+            request: {
+              extra_headers: { "X-Test": "1" },
+              extra_headers_custom_enable: true,
+              extra_body: { a: 1 },
+              extra_body_custom_enable: true,
+            },
+            threshold: {
+              input_token_limit: 1024,
+              output_token_limit: 2048,
+              concurrency_limit: 8,
+              rpm_limit: 60,
+            },
+            generation: {
+              temperature: 0.3,
+              temperature_custom_enable: true,
+              top_p: 0.7,
+              top_p_custom_enable: true,
+            },
+          },
+        ],
+      },
+      {
+        ...TEST_RULE,
+        provider_id: "antigravity",
+        auth: "agyacp",
+        protocol: "antigravity-acp",
+        urls: { "antigravity-acp": "no_url_required" },
+        api_key: "no_key_required",
+      },
+      next_id,
+    );
+    expect(acp).toMatchObject({
+      api_url: "no_url_required",
+      api_key: "no_key_required",
+    });
+    expect(acp.models[0]).toMatchObject({
+      request: {
+        extra_headers: {},
+        extra_headers_custom_enable: false,
+        extra_body: {},
+        extra_body_custom_enable: false,
+      },
+      threshold: {
+        input_token_limit: 1024,
+        output_token_limit: 0,
+        concurrency_limit: 0,
+        rpm_limit: 0,
+      },
+      generation: {
+        temperature_custom_enable: false,
+        top_p_custom_enable: false,
+      },
+    });
   });
 
   it("模型选择规范化，缺失的功能用途默认跟随主控", () => {

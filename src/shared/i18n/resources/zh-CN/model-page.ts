@@ -1,6 +1,9 @@
 export const zh_cn_model_page = {
   antigravity: {
-    suspended_tooltip: "正在进行风险排查，暂时下架此供应商",
+    configure: "点击配置",
+    checking: "正在检查 …",
+    setup_instruction:
+      "请首先安装 Antigravity CLI 并完成登录 …\n然后重启 LinguaGacha 以激活 Antigravity 供应商 …",
   },
   auth: {
     open_login_page: "打开登录页",
@@ -17,6 +20,7 @@ export const zh_cn_model_page = {
     llm_user: { description: "由你自行管理的通用模型供应商" },
   },
   action: {
+    open_download_page: "打开下载页",
     settings: "设置",
     reset: "重置",
     delete: "删除",
@@ -81,16 +85,16 @@ export const zh_cn_model_page = {
       default: "保持默认",
     },
     context_window: {
-      title: "上下文窗口",
-      description: "仅对 AGENT 任务生效，0 = 自动",
+      title: "模型上下文窗口",
+      description: "模型的固有属性，请谨慎设置，错误的值可能导致请求报错，单位是 Token，0 = 自动",
     },
     max_output_tokens: {
-      title: "最大输出长度",
-      description: "仅对 AGENT 任务生效，0 = 自动",
+      title: "模型最大输出长度",
+      description: "模型的固有属性，请谨慎设置，错误的值可能导致请求报错，单位是 Token，0 = 自动",
     },
     name: {
       title: "显示名称",
-      description: "用于在应用内识别此供应商",
+      description: "用于应用内识别",
       placeholder: "请输入显示名称 …",
     },
     api_url: {
@@ -113,12 +117,12 @@ export const zh_cn_model_page = {
       description: "设置模型的思考行为，会影响思考的时间和消耗",
     },
     input_token_limit: {
-      title: "输入 Token 限制",
-      description: "每个任务输入文本的最大 Token 数量",
+      title: "批量翻译任务切块",
+      description: "控制每个任务发送原文的长度，单位是 Token",
     },
     output_token_limit: {
-      title: "输出 Token 限制",
-      description: "每个任务输出文本的最大 Token 数量，0 = 自动",
+      title: "批量请求任务输出上限",
+      description: "防止模型退化导致的无限输出阻塞批量请求和批量翻译队列，单位是 Token，0 = 自动",
     },
     rpm_limit: {
       title: "每分钟请求数限制 (RPM)",
