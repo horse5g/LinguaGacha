@@ -2,6 +2,7 @@ import {
   type JSX,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useState,
   type Ref,
@@ -29,8 +30,8 @@ import {
 
 import { useAppearance } from "@frontend/app/appearance/appearance-context";
 import { useI18n } from "@frontend/app/locale/locale-context";
-import { cn } from "@frontend/shadcn/classnames";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@frontend/shadcn/tooltip";
+import { cn } from "@frontend/widgets/classnames";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@frontend/widgets/tooltip";
 import { AppButton } from "@frontend/widgets/app-button";
 import {
   app_editor_text_mark_field,
@@ -293,8 +294,12 @@ export function AppEditor(props: AppEditorProps): JSX.Element {
   const pending_scroll_top = useRef(
     props.variant === "viewer" ? props.initial_scroll_top : undefined,
   );
-  const on_scroll_ref = useRef<AppEditorViewerProps["on_scroll"]>(undefined);
-  on_scroll_ref.current = props.variant === "viewer" && viewer_active ? props.on_scroll : undefined;
+  const viewer_on_scroll =
+    props.variant === "viewer" && viewer_active ? props.on_scroll : undefined;
+  const on_scroll_ref = useRef<AppEditorViewerProps["on_scroll"]>(viewer_on_scroll);
+  useLayoutEffect(() => {
+    on_scroll_ref.current = viewer_on_scroll;
+  }, [viewer_on_scroll]);
   useImperativeHandle(props.ref, () => ({ focus: () => editor_view_ref.current?.focus() }), []);
   // CSS 字号变化后刷新行盒与光标测量，沿用当前文档和选区。
   useEffect(() => {
@@ -316,8 +321,9 @@ export function AppEditor(props: AppEditorProps): JSX.Element {
   const initial_variant_ref = useRef(variant);
   const initial_indent_with_tab_ref = useRef(indent_with_tab);
   const initial_placeholder_ref = useRef(props.placeholder);
-  const initial_marks_ref = useRef(normalize_app_text_marks(value.length, config.marks));
-  const marks_ref = useRef<readonly AppTextMark[]>(initial_marks_ref.current);
+  const initial_marks = normalize_app_text_marks(value.length, config.marks);
+  const initial_marks_ref = useRef(initial_marks);
+  const marks_ref = useRef<readonly AppTextMark[]>(initial_marks);
   const initial_theme_extension_ref = useRef(
     resolve_app_editor_theme_extensions(resolved_theme, syntax),
   );

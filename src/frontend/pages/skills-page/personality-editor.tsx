@@ -3,7 +3,7 @@ import { useAutosaveDocument } from "@frontend/features/document-editor/use-auto
 import { AGENT_SKILL_MAIN_FILE, type AgentSkillFileEntry } from "@shared/agent-skills";
 import { SkillEditorWorkspace } from "./skill-editor";
 import { personality_editor_extension } from "./skill-editor-extension";
-import { type JSX, useCallback, useEffect, useRef } from "react";
+import { type JSX, useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import type { AgentPersonality } from "@shared/agent-personality";
 import { useI18n } from "@frontend/app/locale/locale-context";
 import { usePageLeave } from "@frontend/app/navigation/page-leave-context";
@@ -11,7 +11,7 @@ import { useRuntimeSnapshot } from "@frontend/app/state/use-desktop-state";
 import { api_fetch } from "@frontend/app/desktop/desktop-api";
 import { AppContentState } from "@frontend/widgets/app-content-state";
 import { AppEditor } from "@frontend/widgets/app-editor/app-editor";
-import { Card } from "@frontend/shadcn/card";
+import { Card } from "@frontend/widgets/card/card";
 import { format_skill_editor_document, read_skill_editor_document } from "./skill-editor-document";
 import "./skill-editor.css";
 
@@ -98,7 +98,9 @@ function usePersonalityEditor() {
     (project) => project.agent,
   );
   const environment = useRef({ locked });
-  environment.current = { locked };
+  useLayoutEffect(() => {
+    environment.current = { locked };
+  }, [locked]);
   const reading = useRef<AbortController | null>(null);
   const resetting = useRef<Promise<boolean> | null>(null); // 重置接管草稿，离页等待同一请求。
   const autosave = useAutosaveDocument<AgentPersonality>({

@@ -6,7 +6,7 @@ import {
 } from "../../shared/model-auth";
 import { LocalProxyServer } from "../../native/local-proxy";
 import type { ProxyResolver } from "../../native/proxy-route";
-import { read_json_record as record } from "../../domain/json";
+import { read_json_record as record, read_json_string } from "../../domain/json";
 import { AppError, to_log_error } from "../../shared/error";
 import { create_provider_error } from "../network/provider-error";
 import type { LLMMessage, LLMRequestResult } from "../llm/llm-types";
@@ -116,7 +116,7 @@ export class AcpService {
     this.publish?.(ANTIGRAVITY_AUTH_CHANGED_EVENT_TOPIC, { snapshot: this.state });
   }
 
-  /** 独占进程随对话退出；普通会话借用共享进程，单个请求取消只结束自己的等待。 */
+  /** 带工具对话独占进程以隔离桥接工具并随对话退出；普通会话借用共享进程，单个请求取消只结束自己的等待。 */
   private async acquire(isolated: boolean, signal: AbortSignal) {
     signal.throwIfAborted();
     if (isolated) {
@@ -264,9 +264,9 @@ export class AcpService {
       });
       const raw_usage = record(result["usage"]);
       const usage = normalize_acp_usage(raw_usage);
-      const reason = result["stopReason"];
-      if (!["refusal", "max_tokens", "cancelled", "end_turn", "stop"].includes(String(reason)))
-        throw create_provider_error("Antigravity stopped: " + String(reason), undefined, {
+      const reason = read_json_string(result["stopReason"]);
+      if (!["refusal", "max_tokens", "cancelled", "end_turn", "stop"].includes(reason))
+        throw create_provider_error("Antigravity stopped: " + (reason || "unknown"), undefined, {
           retryable: false,
         });
       return {

@@ -35,7 +35,6 @@ const SOURCE_FILE_TYPES: ReadonlyMap<string, ItemFileType | null> = new Map([
   [".cst", "CATSYSTEM2"],
   [".ast", "ARTEMIS"],
   [".asb", "ARTEMIS"],
-  [".rpy", "RENPY_RPY"],
   [".generic", "GENERIC"],
   [".media", "MEDIA"],
   [".image", "IMAGE"],
@@ -175,13 +174,7 @@ function find_siglus_packs(root: string, fs: NativeFs, explicit: boolean, signal
 
 function is_scene_file(file: string) {
   const type = source_file_type(file);
-  return (
-    type === "KIRIKIRI" ||
-    type === "ADVHD" ||
-    type === "CATSYSTEM2" ||
-    type === "ARTEMIS" ||
-    type === "RENPY_RPY"
-  );
+  return type === "KIRIKIRI" || type === "ADVHD" || type === "CATSYSTEM2" || type === "ARTEMIS";
 }
 
 /** 递归发现保留具体身份；单个坏来源不会阻断其他输入或目录中的兄弟来源。 */

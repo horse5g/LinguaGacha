@@ -18,7 +18,7 @@ export { missing_models, prepare_models } from "./models.mjs";
 // 两个技能共用 npm 和 uv 环境。升级 ORT 或 OCR 共用依赖时，须同步更新 `image/scripts/image.mjs` 中相同包的版本。
 export const NPM_DEPENDENCIES = [
   `ffmpeg-static-electron-v5-${process.platform}-${process.arch}@5.2.5`,
-  "onnxruntime-node@1.30.0",
+  "onnxruntime-node@1.31.1",
 ];
 export const PIP_DEPENDENCIES = [
   "kaldi-native-fbank==1.23.3",
@@ -62,10 +62,10 @@ export async function save(file, value) {
   }
 }
 
-/** 按需安装本技能脚本自己的 npm 依赖。媒体计算依赖见技能「环境准备」。 */
+/** 按需安装或升级本技能脚本自己的 npm 依赖。媒体计算依赖见技能「环境与设备」。 */
 export async function install(name, range) {
-  if (!(await exists(path.join(npm.directory, "node_modules", name, "package.json"))))
-    await npm.run(["install", `${name}@${range}`]);
+  const missing = npm.missing([`${name}@${range}`]);
+  if (missing.length) await npm.run(["install", ...missing]);
 }
 
 /** 原文件身份。纳秒用字符串保存，避免 JSON 数字丢失精度。 */
@@ -106,7 +106,7 @@ async function detect(source, directory, options, commit) {
  * 以 1 fps 检测并识别画面文字，按位置和内容分段。
  * 区间写入 `media.json` 的 `text`，代表裁图写入 `text/<id>.jpg`。
  * 准备时自动执行。复核已导入的资产时工作目录没有裁图，调用它重新生成。
- * 检测与识别模型随指定设备而定，区间编号和框只在本次结果内有效。
+ * 检测模型随指定设备而定，识别固定在 CPU 执行，区间编号和框只在本次结果内有效。
  */
 export async function scan(directory, { device } = {}) {
   directory = path.resolve(directory);
@@ -173,7 +173,13 @@ export async function prepare(source, directory, { track = 0, language, device, 
       ? null
       : info.audio.length
         ? pipeline
-            .listen(source, { track, language, device, stream: info.audio[track] })
+            .listen(source, {
+              track,
+              language,
+              device,
+              stream: info.audio[track],
+              duration: info.duration,
+            })
             .then(async (result) => {
               await commit(result);
               steps.speech = rerun.includes("speech") ? "rerun" : "executed";

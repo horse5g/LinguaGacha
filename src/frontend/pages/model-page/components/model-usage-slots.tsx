@@ -5,7 +5,7 @@ import type {
 } from "@shared/model-selection";
 import { pointerIntersection } from "@dnd-kit/collision";
 import { useDroppable } from "@dnd-kit/react";
-import { ChevronDown, Network, X } from "lucide-react";
+import { ChevronDown, X } from "lucide-react";
 import { useMemo, useState, type JSX } from "react";
 
 import {
@@ -20,13 +20,17 @@ import {
   ModelUsageOptions,
   ProviderModelOptions,
 } from "@frontend/features/model-selection/model-selection-menu";
-import { ModelProviderIcon } from "@frontend/features/model-selection/model-provider-icon";
+import {
+  ModelProviderIcon,
+  ModelUsageEmptyIcon,
+} from "@frontend/features/model-selection/model-provider-icon";
 import {
   find_model_provider_icon,
+  get_usage_empty_label_key,
   type ModelSelectionMenuOption,
 } from "@frontend/features/model-selection/model-selection-meta";
 import type { ProviderEntrySnapshot } from "@shared/model-page";
-import { Tooltip, TooltipContent, TooltipTarget, TooltipTrigger } from "@frontend/shadcn/tooltip";
+import { Tooltip, TooltipContent, TooltipTarget, TooltipTrigger } from "@frontend/widgets/tooltip";
 import {
   AppDropdownMenu,
   AppDropdownMenuContent,
@@ -55,16 +59,17 @@ type ModelUsageSlotsProps = {
 
 /** 顶部 4 用途槽共用一份 3 级选模数据，拖入多模型供应商时直出该供应商的模型列表。 */
 export function ModelUsageSlots(props: ModelUsageSlotsProps): JSX.Element {
+  const { providers, resolve_icon } = props;
   // 拍平两层供应商快照，供 4 个用途槽共用选模菜单数据。
   const { selection_providers, models } = useMemo(() => {
     const selection_providers: ModelSelectionProvider[] = [];
     const models: ModelSelectionMenuOption[] = [];
-    for (const provider of props.providers) {
+    for (const provider of providers) {
       selection_providers.push({
         id: provider.id,
         group: provider.group,
         name: provider.name,
-        icon: props.resolve_icon(provider.provider),
+        icon: resolve_icon(provider.provider),
       });
       for (const model of provider.models) {
         models.push({
@@ -78,7 +83,7 @@ export function ModelUsageSlots(props: ModelUsageSlotsProps): JSX.Element {
       }
     }
     return { selection_providers, models };
-  }, [props.providers, props.resolve_icon]);
+  }, [providers, resolve_icon]);
 
   return (
     <div className="model-page__usage-slots">
@@ -116,7 +121,7 @@ type ModelUsageSlotCardProps = {
   on_select: (change: ModelSelectionChange) => void;
 };
 
-/** 用途槽接受拖入绑定，已指定模型的功能用途可一键恢复跟随。 */
+/** 用途槽接受拖入绑定；除主控外，其余用途已指定时均支持一键清空。 */
 function ModelUsageSlotCard(props: ModelUsageSlotCardProps): JSX.Element {
   const { usage, pending_provider_id, on_clear_pending } = props;
   const selected_id = props.selection[usage];
@@ -131,13 +136,16 @@ function ModelUsageSlotCard(props: ModelUsageSlotCardProps): JSX.Element {
     if (pending_provider_id !== undefined) set_menu_open(true);
   }
 
-  // 搜索槽仅接收搜索分组芯片，其余用途槽接收预设与用户 LLM 芯片。
+  // 搜索槽仅接收已配置密钥的搜索芯片，其余用途槽接收预设与用户 LLM 芯片。
   const { ref, isDropTarget } = useDroppable({
     collisionDetector: pointerIntersection,
     id: `usage-slot:${usage}`,
     disabled: props.disabled,
     data: { usage },
-    accept: usage === "agent_search" ? "search" : ["llm_preset", "llm_user"],
+    accept:
+      usage === "agent_search"
+        ? (source) => source.type === "search" && source.data?.["disconnected"] !== true
+        : ["llm_preset", "llm_user"],
   });
 
   const search_model =
@@ -146,20 +154,18 @@ function ModelUsageSlotCard(props: ModelUsageSlotCardProps): JSX.Element {
       : undefined;
   const llm_model =
     usage === "agent_search" ? undefined : props.models.find((item) => item.id === selected_id);
-  const following = selected_id === null;
+  const unset = selected_id === null; // LLM 子用途表示跟随主控，搜索用途表示未设置
   const usage_label = t(`app.model.usage.${usage}`);
-  const follow_label = t("app.model.usage.follow");
-  const value_label = following
-    ? follow_label
+  const empty_label = t(get_usage_empty_label_key(usage));
+  const value_label = unset
+    ? empty_label
     : (search_model?.name ?? llm_model?.model_id ?? t("app.model.selection.unavailable"));
   const icon = search_model
     ? search_model.icon
     : find_model_provider_icon(props.providers, llm_model?.provider_id);
-  // 仅可跟随的功能用途槽支持一键恢复跟随主控模型。
-  const follow =
-    usage === "agent" || usage === "agent_search"
-      ? undefined
-      : () => props.on_select({ target: usage, entry_id: null });
+  // 除主控外，其余用途槽均支持一键清空（LLM 恢复跟随主控，搜索恢复未设置）。
+  const clear =
+    usage === "agent" ? undefined : () => props.on_select({ target: usage, entry_id: null });
 
   // 拖拽触发单供应商直选时解析目标供应商及其模型列表。
   const pending_provider =
@@ -219,8 +225,8 @@ function ModelUsageSlotCard(props: ModelUsageSlotCardProps): JSX.Element {
                         <span className="model-page__usage-title">{usage_label}</span>
                       </span>
                       <span className="model-page__usage-value">
-                        {following ? (
-                          <Network className="size-4 shrink-0" aria-hidden="true" />
+                        {unset ? (
+                          <ModelUsageEmptyIcon usage={usage} />
                         ) : (
                           <ModelProviderIcon icon={icon} />
                         )}
@@ -273,13 +279,13 @@ function ModelUsageSlotCard(props: ModelUsageSlotCardProps): JSX.Element {
         </AppDropdownMenuContent>
       </AppDropdownMenu>
 
-      {follow && !following ? (
+      {clear && !unset ? (
         <button
           type="button"
           className="inline-action-button model-page__usage-clear"
           disabled={props.disabled}
-          aria-label={follow_label}
-          onClick={follow}
+          aria-label={empty_label}
+          onClick={clear}
         >
           <X aria-hidden="true" />
         </button>

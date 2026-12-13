@@ -6,7 +6,7 @@ import type { AgentContextSnapshot, AgentUsageSnapshot } from "@shared/agent";
 import { useI18n } from "@frontend/app/locale/locale-context";
 import { useExternalLink } from "@frontend/app/desktop/use-external-link";
 import type { ModelSelectionController } from "@frontend/features/model-selection/use-model-selection";
-import { Tooltip, TooltipContent, TooltipTrigger, TooltipTarget } from "@frontend/shadcn/tooltip";
+import { Tooltip, TooltipContent, TooltipTrigger, TooltipTarget } from "@frontend/widgets/tooltip";
 import { AppButton } from "@frontend/widgets/app-button";
 import {
   AppDropdownMenu,
@@ -63,7 +63,6 @@ export function AgentTaskToolbar(props: {
         locked={props.locked}
         controller={props.model_selection}
         context_tokens={props.context.tokens}
-        context_limits={props.context.limits}
         usage={props.usage}
         on_agent_model_select={props.on_agent_model_select}
       />

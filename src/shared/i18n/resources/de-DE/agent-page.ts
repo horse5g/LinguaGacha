@@ -206,4 +206,51 @@ export const de_de_agent_page = {
     never_remind: "Nicht mehr erinnern",
     open_github: "Zu GitHub",
   },
+  mascot: {
+    celebrate: {
+      a: "Geschafft!",
+      b: "Alles fertig, Aibō~",
+      c: "Hmpf, ein Kinderspiel!",
+      d: "Auf mich ist eben Verlass!",
+    },
+    happy: {
+      a: "Mmm… noch einmal streicheln ist okay",
+      b: "Was ist denn, Aibō~",
+      c: "Hehe~",
+    },
+    pout: {
+      a: "Hey, hör auf zu pieksen!",
+      b: "I-ich werde gar nicht rot!",
+      c: "Noch einmal und ich schmolle, hmpf!",
+    },
+    bump: {
+      a: "Autsch~",
+      b: "Hoppla, fast den Kopf gestoßen!",
+      c: "Wirf mich doch sanfter, Aibō~",
+    },
+    dizzy: {
+      a: "Uff… mir ist ganz schwindelig…",
+      b: "Aibō, das war viel zu hoch!",
+    },
+    working: {
+      a: "Hmm… lass mich kurz überlegen~",
+      b: "Ich arbeite fleißig daran, einen Moment noch~",
+      c: "Nur die Ruhe, Aibō, überlass das mir~",
+    },
+    batch_working: {
+      a: "Übersetze auf Hochtouren!",
+      b: "Stück für Stück, es geht gut voran~",
+      c: "Hmpf, so ein Stapel ist doch ein Klacks!",
+    },
+    tips: {
+      search_model: {
+        a: "💡 Mit einem Suchmodell kann ich online nachschlagen und dir noch besser helfen~",
+        b: "💡 Wenn du mir ein Suchmodell gibst, treffe ich Namen und Hintergründe noch genauer!",
+      },
+      media_model: {
+        a: "💡 Leg Gemini o. Ä. als Medienmodell fest, dann werden Audio und Video noch besser~",
+        b: "💡 Wenn du das Medienmodell auf Gemini stellst, erkenne ich Audio und Video noch genauer!",
+      },
+    },
+  },
 } as const;

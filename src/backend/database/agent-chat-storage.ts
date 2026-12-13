@@ -1,27 +1,16 @@
 import { is_json_record } from "../../domain/json";
 import { AgentDatabaseAccess } from "./agent-database-access";
-import { SqliteStorage } from "@earendil-works/pi-durable/storage/sqlite";
+import { SqliteStorage, type SqliteExecutor } from "@earendil-works/pi-durable/storage/sqlite";
 import type { AgentFileAttachment } from "../../shared/agent";
 import { AppError } from "../../shared/error";
+import { PROJECT_BUSINESS_TABLES } from "./project-schema";
 
-export const ACTIVE_AGENT_CHAT_KEY = "active_chat";
+export const ACTIVE_AGENT_CHAT_KEY = "active_chat"; // `meta` 表中指向当前激活对话的键名
 
 export type AgentChatRecord = {
   id: string;
   data: { documentKey?: string; uploads: AgentFileAttachment[] };
 };
-
-const SDK_TABLES = [
-  "document_revisions",
-  "documents",
-  "submissions",
-  "tasks",
-  "entries",
-  "conversations",
-  "record_ids",
-  "durable_metadata",
-  "durable_schema",
-] as const;
 
 /** 工程上的产品登记与 SDK 存储。访问入口由服务关闭，不由 Harness 关闭。 */
 export class AgentChatStorage {
@@ -37,6 +26,7 @@ export class AgentChatStorage {
     return this.read_batch(() => this.read_record());
   }
 
+  /** 在读批次内解析激活指针与上传记录，并拒绝损坏或不合规的结构。 */
   private async read_record(): Promise<AgentChatRecord | null> {
     const active = await this.database.get<{ value: string }>(
       "SELECT value FROM meta WHERE key = ?",
@@ -67,10 +57,11 @@ export class AgentChatStorage {
     };
   }
 
-  /** 登记工作区已生成的身份，与激活指针一起提交，上传可先于第一条模型消息发生。 */
+  /** 登记工作区已生成的身份前先清空无主会话表，与激活指针一起原子提交；只能在无活跃 Harness 时执行。 */
   public async create(id: string): Promise<AgentChatRecord> {
     const data: AgentChatRecord["data"] = { uploads: [] };
     await this.database.transaction(async (tx) => {
+      await clear_chat_tables(tx);
       await tx.run("INSERT INTO agent_chats (id, data) VALUES (?, ?)", id, JSON.stringify(data));
       await tx.run(
         "INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
@@ -139,8 +130,7 @@ export class AgentChatStorage {
   /** 只能在 Harness 关闭后执行。原稿和其它工程事实不参与会话重置。 */
   public async reset(): Promise<void> {
     await this.database.transaction(async (tx) => {
-      for (const table of SDK_TABLES) await tx.exec("DROP TABLE IF EXISTS " + table);
-      await tx.run("DELETE FROM agent_chats");
+      await clear_chat_tables(tx);
       await tx.run("DELETE FROM meta WHERE key = ?", ACTIVE_AGENT_CHAT_KEY);
     });
   }
@@ -149,6 +139,18 @@ export class AgentChatStorage {
   public close(): Promise<void> {
     return this.database.close();
   }
+}
+
+/** 清空全部非业务表（SDK 持久表）与产品对话登记，保留工程原稿和其它业务表。 */
+async function clear_chat_tables(tx: SqliteExecutor): Promise<void> {
+  const tables = await tx.all<{ name: string }>(
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'",
+  );
+  for (const { name } of tables) {
+    if (PROJECT_BUSINESS_TABLES.has(name)) continue;
+    await tx.exec(`DROP TABLE IF EXISTS "${name.replaceAll('"', '""')}"`);
+  }
+  await tx.run("DELETE FROM agent_chats");
 }
 
 /** 校验从工程文件读取的上传登记项，防止篡改路径越出 `uploads/` 目录。 */

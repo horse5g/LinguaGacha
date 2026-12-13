@@ -1,6 +1,5 @@
 import { parentPort, workerData } from "node:worker_threads";
-import { readFileSync } from "node:fs";
-import { ASR_LANGUAGE_IDS, ASR_TEXT_NORM, ctc_decode } from "./speech.mjs";
+import { align_utterances, load_tokenizers, recognize_batch } from "./cohere.mjs";
 /** 请求张量只允许 float32，形状乘积必须与字节数一致。 */
 function tensor_shape(header, bytes) {
   const { dtype, shape } = header;
@@ -36,11 +35,12 @@ async function infer(session, feeds) {
   }
 }
 /**
- * `detect_text` 和 `recognize_tokens` 对应两个技能共用的 OCR 权重。
- * 输入输出形状、概率图或 CTC 去重规则变更时，须同步修改 `image/scripts/worker.mjs`，并核对两端的 `ocr.py`。
+ * `detect_text` 和 `recognize_tokens` 对应与 `image` 技能共用的 OCR 权重。
+ * 模型数学规则、概率图语义或 CTC 去重规则变更时，须同步核对 `image/scripts/worker.mjs` 与两端的 `ocr.py`；
+ * 媒体侧原生支持 `batch >= 1` 合批推理。
  */
 async function detect_text(ort, session, input, shape) {
-  if (shape.length !== 4 || shape[0] !== 1 || shape[1] !== 3)
+  if (shape.length !== 4 || shape[0] < 1 || shape[1] !== 3)
     throw new Error(`Unexpected detection input: ${JSON.stringify(shape)}`);
   const outputs = await infer(session, {
     [session.inputNames[0]]: new ort.Tensor("float32", input, shape),
@@ -48,22 +48,31 @@ async function detect_text(ort, session, input, shape) {
   try {
     const output = outputs[session.outputNames[0]];
     const data = new Float32Array(float(output.data));
-    if (output.dims.join() !== [1, 1, ...shape.slice(-2)].join())
+    const [batch, , height, width] = shape;
+    if (output.dims.join() !== [batch, 1, height, width].join())
       throw new Error(`Unexpected detection output: ${output.dims}`);
-    for (const value of data) {
+    for (let i = 0; i < data.length; i++) {
+      const value = data[i];
       if (!Number.isFinite(value)) throw new Error("Model output is not finite.");
       if (value < 0 || value > 1) throw new Error("Detection output is not a probability map.");
     }
-    return { shape: output.dims.slice(-2), data };
+    return { shape: output.dims, data };
   } finally {
     for (const tensor of Object.values(outputs)) tensor.dispose();
   }
 }
 
-/** 按 CTC 规则返回去重字符编号；文字映射由需要字典的图片领域完成。 */
-async function recognize_tokens(ort, session, input, shape) {
-  if (shape.length !== 4 || shape[0] !== 1 || shape[1] !== 3 || shape[2] !== 48)
+/** 按 CTC 规则批量返回去重字符编号；`valid_steps` 截断各样本右侧补零步，避免补零区产出噪点。 */
+async function recognize_tokens(ort, session, input, shape, valid_steps) {
+  if (shape.length !== 4 || shape[0] < 1 || shape[1] !== 3 || shape[2] !== 48)
     throw new Error(`Unexpected recognition input: ${JSON.stringify(shape)}`);
+  if (
+    valid_steps !== undefined &&
+    (!Array.isArray(valid_steps) ||
+      valid_steps.length !== shape[0] ||
+      !valid_steps.every((step) => Number.isSafeInteger(step) && step >= 1))
+  )
+    throw new Error(`Unexpected recognition valid_steps: ${JSON.stringify(valid_steps)}`);
   const outputs = await infer(session, {
     [session.inputNames[0]]: new ort.Tensor("float32", input, shape),
   });
@@ -73,29 +82,39 @@ async function recognize_tokens(ort, session, input, shape) {
     const [batch, length, classes] = output.dims;
     if (
       output.dims.length !== 3 ||
-      batch !== 1 ||
+      batch !== shape[0] ||
       !length ||
       !classes ||
       classes < 2 ||
-      data.length !== length * classes
+      data.length !== batch * length * classes
     )
       throw new Error(`Unexpected recognition output: ${output.dims}`);
-    const tokens = [];
-    let previous = -1;
-    for (let step = 0; step < length; step++) {
-      const base = step * classes;
-      let best = 0;
-      if (!Number.isFinite(data[base])) throw new Error("Model output is not finite.");
-      for (let index = 1; index < classes; index++) {
-        const value = data[base + index];
-        if (!Number.isFinite(value)) throw new Error("Model output is not finite.");
-        if (value > data[base + best]) best = index;
+    const results = [];
+    for (let b = 0; b < batch; b++) {
+      const limit = valid_steps ? Math.min(length, valid_steps[b]) : length;
+      const tokens = [];
+      let previous = -1;
+      const batch_base = b * length * classes;
+      for (let step = 0; step < limit; step++) {
+        const base = batch_base + step * classes;
+        let best = 0;
+        let best_value = data[base];
+        if (!Number.isFinite(best_value)) throw new Error("Model output is not finite.");
+        for (let index = 1; index < classes; index++) {
+          const value = data[base + index];
+          if (!Number.isFinite(value)) throw new Error("Model output is not finite.");
+          if (value > best_value) {
+            best_value = value;
+            best = index;
+          }
+        }
+        // blank 也更新 previous，使两侧相同字符分别保留。
+        if (best !== 0 && best !== previous) tokens.push(best);
+        previous = best;
       }
-      // blank 也更新 previous，使两侧相同字符分别保留。
-      if (best !== 0 && best !== previous) tokens.push(best);
-      previous = best;
+      results.push(tokens);
     }
-    return { tokens, classes };
+    return { tokens: results, classes };
   } finally {
     for (const tensor of Object.values(outputs)) tensor.dispose();
   }
@@ -118,35 +137,15 @@ const loaded = await import(config.ort);
 const ort = loaded.default ?? loaded;
 
 /** 创建会话。WebGPU 不支持的算子回退 CPU，线程数同样生效。 */
-function create(file, device, threads) {
-  return ort.InferenceSession.create(file, {
+function create(file, device, threads, extra) {
+  const options = {
     executionProviders: [device],
     intraOpNumThreads: threads,
     interOpNumThreads: 1,
     logSeverityLevel: 3, // 只记录错误。算子分配到 CPU 的提示属于预期。
-  });
-}
-
-/** 识别：输出含四个控制位置，按有效长度解码，只回传 token 与时间。 */
-async function recognize_speech(session, vocabulary, input, shape, language) {
-  const id = ASR_LANGUAGE_IDS[language];
-  if (id === undefined) throw new Error(`Unsupported ASR language: ${language}`);
-  const outputs = await infer(session, {
-    speech: new ort.Tensor("float32", input, shape),
-    speech_lengths: new ort.Tensor("int32", Int32Array.of(shape[1]), [1]),
-    language: new ort.Tensor("int32", Int32Array.of(id), [1]),
-    textnorm: new ort.Tensor("int32", Int32Array.of(ASR_TEXT_NORM), [1]),
-  });
-  try {
-    const logits = outputs.ctc_logits;
-    const data = float(logits.data);
-    const length = Number(outputs.encoder_out_lens.data[0]);
-    if (logits.dims.length !== 3 || !(length > 0 && length <= logits.dims[1]))
-      throw new Error(`Unexpected ASR output: ${JSON.stringify(logits.dims)} / ${length}`);
-    return ctc_decode(data, logits.dims[2], length, vocabulary);
-  } finally {
-    for (const tensor of Object.values(outputs)) tensor.dispose();
-  }
+  };
+  if (extra) options.extra = extra;
+  return ort.InferenceSession.create(file, options);
 }
 
 /** 每个 Worker 独占当前作业的会话与 VAD 状态，按消息顺序执行。 */
@@ -154,16 +153,28 @@ async function serve() {
   const models = config.models;
   const sessions = new Map(); // 按任务首次请求时创建。
   let vad_state; // 四个 FSMN 循环缓存跨音频块复用。
-  let vocabulary; // ASR 首次请求时读取。
+  let tokenizers; // Cohere 分词器首次 ASR、对齐或预热时读取。
   /** 同一任务共用一个会话，并发首请求共享同一个创建过程。 */
   const session = (task) => {
     let current = sessions.get(task);
     if (!current) {
-      const { file, device, threads } = models[task];
-      current = create(file, device, threads);
+      const { file, device, threads, extra } = models[task];
+      current = create(file, device, threads, extra);
       sessions.set(task, current);
     }
     return current;
+  };
+  /** 并行初始化 Cohere 编码器、解码器与分词器。 */
+  const asr_runtime = async () => {
+    tokenizers ??= load_tokenizers(config.asr_tokenizer, config.asr_alignment_tokenizer);
+    const [encoder, decoder] = await Promise.all([session("asr_encoder"), session("asr_decoder")]);
+    return { encoder, decoder, tokenizers };
+  };
+  /** 对齐只需编码器与分词器，不加载自回归解码器权重。 */
+  const align_runtime = async () => {
+    tokenizers ??= load_tokenizers(config.asr_tokenizer, config.asr_alignment_tokenizer);
+    const encoder = await session("asr_encoder");
+    return { encoder, tokenizers };
   };
 
   /** 推理失败或关闭时结束当前音频序列。 */
@@ -242,23 +253,47 @@ async function serve() {
         };
       }
       if (kind === "asr") {
-        if (shape.length !== 3) throw new Error(`Unexpected ASR input: ${JSON.stringify(shape)}`);
-        vocabulary ??= read_vocabulary(config.tokens);
-        const model = await session("asr");
-        const result = await recognize_speech(
-          model,
-          vocabulary,
-          input,
-          shape,
-          String(header.language),
-        );
+        const { lengths, pad_leads, durations, language } = header;
+        if (shape.length !== 1 || !lengths?.length)
+          throw new Error(`Unexpected ASR input: ${JSON.stringify(shape)}`);
+        const chunks = []; // 按采样长度表将扁平 PCM 切回各窗独立视图。
+        let cursor = 0;
+        for (const length of lengths) {
+          chunks.push(input.subarray(cursor, cursor + length));
+          cursor += length;
+        }
+        const { encoder, decoder, tokenizers: tok } = await asr_runtime();
+        const results = await recognize_batch(ort, { encoder, decoder }, tok, chunks, {
+          pad_leads,
+          durations,
+          language: String(language),
+        });
         return {
           id,
-          header: result,
+          header: { results },
         };
       }
+      if (kind === "align") {
+        const { rows, duration } = header;
+        if (
+          shape.length !== 1 ||
+          !Array.isArray(rows) ||
+          !Number.isFinite(duration) ||
+          duration <= 0
+        )
+          throw new Error(`Unexpected align input: ${JSON.stringify(shape)}`);
+        const { encoder, tokenizers: tok } = await align_runtime();
+        const aligned = await align_utterances(ort, encoder, tok, input, rows, duration);
+        return { id, header: { rows: aligned } };
+      }
       if (kind === "recognition") {
-        const { tokens } = await recognize_tokens(ort, await session("recognition"), input, shape);
+        const { tokens } = await recognize_tokens(
+          ort,
+          await session("recognition"),
+          input,
+          shape,
+          header.valid_steps,
+        );
         return { id, header: { tokens } };
       }
       if (kind !== "detection") throw new Error(`Unknown media task: ${kind}`);
@@ -273,6 +308,11 @@ async function serve() {
   let queue = Promise.resolve();
   port.on("message", (message) => {
     queue = queue.then(async () => {
+      if (message.type === "warmup") {
+        // 预热失败不吞掉异常：sessions 已缓存拒绝态，首次真实请求会原样返回给调用方。
+        await asr_runtime().catch(() => undefined);
+        return;
+      }
       if (message.type === "close") {
         reset_vad();
         await shutdown(sessions);
@@ -290,17 +330,6 @@ async function shutdown(sessions) {
   sessions.clear();
   for (const result of created) if (result.status === "fulfilled") await result.value.release();
   port.close();
-}
-
-/** tokens.txt 每行是 `<token> <id>`，token 本身可能含空格以外的任意字符。 */
-function read_vocabulary(file) {
-  const vocabulary = [];
-  for (const line of readFileSync(file, "utf8").split(/\r?\n/u)) {
-    if (!line) continue;
-    const split = line.lastIndexOf(" ");
-    vocabulary[Number(line.slice(split + 1))] = line.slice(0, split);
-  }
-  return vocabulary;
 }
 
 await serve();

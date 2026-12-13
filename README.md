@@ -1,10 +1,14 @@
-<div align=center><img width="640px"  alt="hero-wide-v1" src="https://github.com/user-attachments/assets/ca23dd6d-a676-4c6b-a33e-0a2687bff534" /></div>
-<div align=center><img src="https://img.shields.io/github/v/release/neavo/LinguaGacha"/>   <img src="https://img.shields.io/github/license/neavo/LinguaGacha"/>   <img src="https://img.shields.io/github/stars/neavo/LinguaGacha"/></div>
+<div align=center>
+  <img width="640px"  alt="hero-wide-v1" src="https://github.com/user-attachments/assets/ca23dd6d-a676-4c6b-a33e-0a2687bff534" />
+</div>
+<div align=center>
+  <img src="https://img.shields.io/github/v/release/neavo/LinguaGacha"/>   <img src="https://img.shields.io/github/stars/neavo/LinguaGacha"/>
+</div>
 <p align='center'>全能翻译 AGENT Harness · 一键 · 高质量 · 全格式</p>
 <p align='center'>漫画 游戏 音视频 电子书 · PDF EPUB ASMR MANGA COMIC RPGGAME GALGAME</p>
 
 ## 🌍 README
-- [ [中文](./README.md) | [English](./README_EN.md) | [日本語](./README_JA.md) | [한국어](./README_KO.md) | [Deutsch](./README_DE.md) | [Português](./README_PT.md) ]
+- [ [中文](./README.md) | [English](./README_EN.md) | [日本語](./README_JA.md) | [한국어](./README_KO.md) | [Deutsch](./README_DE.md) | [Português](./README_PT.md) | [Tiếng Việt](./README_VI.md) ]
 
 ## 📢 概述
 - [LinguaGacha](https://github.com/neavo/LinguaGacha) (/ˈlɪŋɡwə ˈɡɑːtʃə/)，翻译特化的次世代 `AGENT Harness`
@@ -16,11 +20,8 @@
   - 不同内容细致调教，确保最佳翻译质量
   - 智能术语与审校，简单对话，让内容对齐你的喜好
 - `全能选手`
-  - 角色扮演 - `从任意时间点切入原作剧情`
-  - 音频与视频 - `ASMR` `动画` `影视剧` `动态漫画`
-  - 图片与漫画 - `日漫` `美漫` `黑白` `彩色` `横排` `竖排`
-  - 字幕与电子书 - `.txt` `.md` `.epub` `.pdf` `.srt` `.ass` `.ssa` `.vtt` `.lrc`
-  - 游戏与数据文件 - `MTool` `Godot` `RenPy` `Tyrano` `Kirikiri` `Galgame` `WOLFRPG` `RPGMAKER` `SRPG Studio`
+  - 角色扮演，从任意时间点代入原作角色推进剧情
+  - 所有内容都能翻，漫画、游戏、电子书、音视频，只有想不到，没有翻不了
 
 > <img width="1600" alt="亮色" src="https://raw.githubusercontent.com/wiki/neavo/LinguaGacha/assets/light.jpg" />
 
@@ -40,6 +41,22 @@
     <tr><td><details open><summary><b>📚 电子书</b></summary><br><img width="1280" alt="电子书" src="https://raw.githubusercontent.com/wiki/neavo/LinguaGacha/assets/book.png" /></details></td></tr>
   </tbody>
 </table>
+
+> [!TIP]
+> 理论上所有的文件格式、内容形式和游戏引擎都可以翻译，包括但是不限于以下列表：
+
+- 字幕
+  - `.srt` `.ass` `.ssa` `.vtt` `.lrc`
+- 文档与电子书
+  - `.md` `.txt` `.pdf` `.epub` `.xlsx`
+- 漫画与图片
+  - `日漫` `美漫` `黑白` `彩色` `横排` `竖排`
+- 音频与视频
+  - `ASMR` `动画` `影视剧` `动态漫画`
+- 游戏引擎
+  - `MTool` `Tyrano` `Godot` `RenPy` `WOLFRPG` `GALGAME` `RPGMAKER` `ACTION GAME MAKER`
+  - `Unity` `Naninovel` `Kirikiri` `SRPG Studio` `RPG Developer Bakin` `RealLive` `Escude`
+  - `Bruns` `YU-RIS` `Selene` `Artemis` `LiveMaker`
 
 ## 🛸 基本流程
 - 从 [发布页](https://github.com/neavo/LinguaGacha/releases) 下载应用
@@ -68,7 +85,7 @@
   - [模型管理](https://github.com/neavo/LinguaGacha/wiki/ModelManagement)　　[DeepSeek](https://github.com/neavo/LinguaGacha/wiki/DeepSeek)　　[文件格式支持](https://github.com/neavo/LinguaGacha/wiki/SupportedFileFormat)
 - **功能**
   - [AGENT](https://github.com/neavo/LinguaGacha/wiki/Agent)　　[校对](https://github.com/neavo/LinguaGacha/wiki/Proofreading)　　[术语表](https://github.com/neavo/LinguaGacha/wiki/Glossary)　　[文本保护](https://github.com/neavo/LinguaGacha/wiki/TextPreserve)　　[文本替换](https://github.com/neavo/LinguaGacha/wiki/Replacement)
-  - [自定义提示词](https://github.com/neavo/LinguaGacha/wiki/CustomPrompt)　　[实验室](https://github.com/neavo/LinguaGacha/wiki/Laboratory)　　[功能设置](https://github.com/neavo/LinguaGacha/wiki/Settings)　　[MTool 优化器](https://github.com/neavo/LinguaGacha/wiki/MToolOptimizer)　　[命令行模式](https://github.com/neavo/LinguaGacha/wiki/CLIMode)　　[高级设置](https://github.com/neavo/LinguaGacha/wiki/AdvancedFeatures)
+  - [自定义提示词](https://github.com/neavo/LinguaGacha/wiki/CustomPrompt)　　[功能设置](https://github.com/neavo/LinguaGacha/wiki/Settings)　　[MTool 优化器](https://github.com/neavo/LinguaGacha/wiki/MToolOptimizer)　　[命令行模式](https://github.com/neavo/LinguaGacha/wiki/CLIMode)　　[高级设置](https://github.com/neavo/LinguaGacha/wiki/AdvancedFeatures)
 - **最佳实践**
   - [高质量翻译 音视频 的最佳实践](https://github.com/neavo/LinguaGacha/wiki/Media)
   - [高质量翻译 漫画和图片 的最佳实践](https://github.com/neavo/LinguaGacha/wiki/Image)
@@ -80,11 +97,12 @@
 - 你可以在 [Wiki](https://github.com/neavo/LinguaGacha/wiki) 找到各项功能的更详细介绍
 
 ## 📅 近期更新
-- 20261206 v0.145.5
-  - 全新的 `模型管理` 系统
-    - 支持 `Antigravity` [#1161](../../issues/1161)
-    - 支持自定义 `搜索模型` [#1163](../../issues/1163)
-  - 修复与改进 [#1159](../../issues/1159) [#1165](../../issues/1165) [#1169](../../issues/1169) [#1171](../../issues/1171) [#1172](../../issues/1172) [#1173](../../issues/1173) [#1175](../../issues/1175) [#1179](../../issues/1179)
+- 20261213 v0.149.0
+  - 新增 `GALGAME` 类格式技能
+    - `Bruns` [#1218](../../issues/1218) `YU-RIS` [#1215](../../issues/1215)
+    - `Selene` [#1219](../../issues/1219) `Artemis` [#1221](../../issues/1221)
+  - 显著加强音频翻译时间轴的准确性 [#1214](../../issues/1214)
+  - 修复与改进 [#1216](../../issues/1216) [#1220](../../issues/1220)
 
 ## ❓ 常见问题
 - 可以不使用 `AGENT` 翻译吗\

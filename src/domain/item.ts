@@ -1,7 +1,7 @@
 import { Type, type Static } from "typebox";
 import { Compile } from "typebox/compile";
 import { JSON_VALUE_SCHEMA } from "./json-schema";
-import { read_json_record, read_json_integer } from "./json";
+import { read_json_record, read_json_integer, read_json_string } from "./json";
 
 import {
   ITEM_FILE_TYPES,
@@ -17,8 +17,8 @@ const ITEM_NAME_SCHEMA = Type.Union([Type.String(), Type.Null()]);
 const ITEM_BUSINESS_SCHEMA = Type.Object({
   src: Type.String(), // 正文原文。
   dst: Type.String(), // 正文译文，空字符串在生成时结合状态和格式处理。
-  name_src: ITEM_NAME_SCHEMA, // 角色姓名原文。
-  name_dst: ITEM_NAME_SCHEMA, // 角色姓名译文。
+  name_src: ITEM_NAME_SCHEMA, // 仅承载参与翻译的当前姓名原文，格式附加信息留在源资产。
+  name_dst: ITEM_NAME_SCHEMA, // 仅承载参与翻译的当前姓名译文，避免格式结构进入翻译、校对与继承。
   extra_field: JSON_VALUE_SCHEMA, // 随条目持久化的格式私有扩展数据。
   tag: Type.String(), // 格式标签或资产内部定位信息。
   file_type: Type.Enum(ITEM_FILE_TYPES), // 解析来源格式，决定导出处理器。
@@ -76,19 +76,19 @@ const DEFAULT_ITEM: Omit<Item, "id"> = {
 /** 格式输入与历史 JSON 在此补齐字段，已收窄的内部条目直接传递。 */
 export function create_item(payload: unknown = {}): Item {
   const record = read_json_record(payload);
-  const src = String(record["src"] ?? DEFAULT_ITEM.src);
+  const src = read_json_string(record["src"], DEFAULT_ITEM.src);
   const file_type = normalize_item_file_type(record["file_type"]);
   return {
     ...(record["id"] === undefined ? {} : { id: read_json_integer(record["id"], 0) }),
     src,
-    dst: String(record["dst"] ?? DEFAULT_ITEM.dst),
+    dst: read_json_string(record["dst"], DEFAULT_ITEM.dst),
     name_src: typeof record["name_src"] === "string" ? record["name_src"] : null,
     name_dst: typeof record["name_dst"] === "string" ? record["name_dst"] : null,
     extra_field: record["extra_field"] ?? DEFAULT_ITEM.extra_field,
-    tag: String(record["tag"] ?? DEFAULT_ITEM.tag),
+    tag: read_json_string(record["tag"], DEFAULT_ITEM.tag),
     row: read_json_integer(record["row"] ?? record["row_number"], DEFAULT_ITEM.row),
     file_type,
-    file_path: String(record["file_path"] ?? DEFAULT_ITEM.file_path),
+    file_path: read_json_string(record["file_path"], DEFAULT_ITEM.file_path),
     status: normalize_item_status(record["status"]),
   };
 }

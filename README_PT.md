@@ -1,5 +1,9 @@
-<div align=center><img width="640px"  alt="hero-wide-v1" src="https://github.com/user-attachments/assets/ca23dd6d-a676-4c6b-a33e-0a2687bff534" /></div>
-<div align=center><img src="https://img.shields.io/github/v/release/neavo/LinguaGacha"/>   <img src="https://img.shields.io/github/license/neavo/LinguaGacha"/>   <img src="https://img.shields.io/github/stars/neavo/LinguaGacha"/></div>
+<div align=center>
+  <img width="640px"  alt="hero-wide-v1" src="https://github.com/user-attachments/assets/ca23dd6d-a676-4c6b-a33e-0a2687bff534" />
+</div>
+<div align=center>
+  <img src="https://img.shields.io/github/v/release/neavo/LinguaGacha"/>   <img src="https://img.shields.io/github/stars/neavo/LinguaGacha"/>
+</div>
 <p align='center'>AGENT Harness Tudo-em-Um para Tradução · Um Clique · Alta Qualidade · Todos os Formatos</p>
 <p align='center'>Quadrinhos Jogos Áudio e Vídeo E-books · PDF EPUB ASMR MANGA COMIC RPGGAME GALGAME</p>
 
@@ -7,7 +11,7 @@
 &ensp;
 
 ## 🌍 README
-- [ [中文](./README.md) | [English](./README_EN.md) | [日本語](./README_JA.md) | [한국어](./README_KO.md) | [Deutsch](./README_DE.md) | [Português](./README_PT.md) ]
+- [ [中文](./README.md) | [English](./README_EN.md) | [日本語](./README_JA.md) | [한국어](./README_KO.md) | [Deutsch](./README_DE.md) | [Português](./README_PT.md) | [Tiếng Việt](./README_VI.md) ]
 
 ## 📢 Visão Geral
 - [LinguaGacha](https://github.com/neavo/LinguaGacha) (/ˈlɪŋɡwə ˈɡɑːtʃə/), um `AGENT Harness` de nova geração especializado em tradução
@@ -18,12 +22,9 @@
   - Exportação livre, sem restrições
   - Ajustes precisos para cada tipo de conteúdo, com foco na melhor qualidade de tradução
   - Com o gerenciamento inteligente de termos e a revisão, basta uma conversa rápida para adaptar a tradução às suas preferências
-- `O que você pode fazer`
-  - Interpretação de personagens - `Entre na história original a partir de qualquer ponto da trama`
-  - Áudio e Vídeo - `ASMR`, `Anime`, `Filmes e Séries`, `Motion Comics`
-  - Imagens e Quadrinhos - `Mangás`, `Quadrinhos americanos`, `Preto e branco`, `Colorido`, `Texto horizontal` e `Texto vertical`
-  - Legendas e E-books - `.txt`, `.md`, `.epub`, `.pdf`, `.srt`, `.ass`, `.ssa`, `.vtt`, `.lrc`
-  - Jogos e Arquivos de Dados - `MTool`, `Godot`, `RenPy`, `Tyrano`, `Kirikiri`, `Galgame`, `WOLFRPG`, `RPGMAKER`, `SRPG Studio`
+- `Tudo-em-Um`
+  - Interpretação de personagens: assuma um personagem original a partir de qualquer ponto da trama para avançar na história
+  - Traduz qualquer tipo de conteúdo — quadrinhos, jogos, e-books, áudio e vídeo — se você consegue imaginar, dá para traduzir
 
 > <img width="1600" alt="Tema claro" src="https://raw.githubusercontent.com/wiki/neavo/LinguaGacha/assets/light.jpg" />
 
@@ -43,6 +44,22 @@
     <tr><td><details open><summary><b>📚 E-books</b></summary><br><img width="1280" alt="E-books" src="https://raw.githubusercontent.com/wiki/neavo/LinguaGacha/assets/book.png" /></details></td></tr>
   </tbody>
 </table>
+
+> [!TIP]
+> Em teoria, todos os formatos de arquivo, tipos de conteúdo e motores de jogo podem ser traduzidos, incluindo, mas não se limitando à lista abaixo:
+
+- Legendas
+  - `.srt` `.ass` `.ssa` `.vtt` `.lrc`
+- Documentos e E-books
+  - `.md` `.txt` `.pdf` `.epub` `.xlsx`
+- Quadrinhos e Imagens
+  - `Mangás` `Quadrinhos americanos` `Preto e branco` `Colorido` `Texto horizontal` `Texto vertical`
+- Áudio e Vídeo
+  - `ASMR` `Anime` `Filmes e Séries` `Motion Comics`
+- Motores de Jogo
+  - `MTool` `Tyrano` `Godot` `RenPy` `WOLFRPG` `GALGAME` `RPGMAKER` `ACTION GAME MAKER`
+  - `Unity` `Naninovel` `Kirikiri` `SRPG Studio` `RPG Developer Bakin` `RealLive` `Escude`
+  - `Bruns` `YU-RIS` `Selene` `Artemis` `LiveMaker`
 
 ## 🛸 Fluxo Básico de Uso
 - Baixe o aplicativo na [página de Releases](https://github.com/neavo/LinguaGacha/releases)
@@ -71,7 +88,7 @@
   - [Gerenciamento de Modelos](https://github.com/neavo/LinguaGacha/wiki/ModelManagementEN)　　[DeepSeek](https://github.com/neavo/LinguaGacha/wiki/DeepSeekEN)　　[Formatos de Arquivo Suportados](https://github.com/neavo/LinguaGacha/wiki/SupportedFileFormatEN)
 - **Recursos**
   - [AGENTE](https://github.com/neavo/LinguaGacha/wiki/AgentEN)　　[Revisão](https://github.com/neavo/LinguaGacha/wiki/ProofreadingEN)　　[Glossário](https://github.com/neavo/LinguaGacha/wiki/GlossaryEN)　　[Preservação de Texto](https://github.com/neavo/LinguaGacha/wiki/TextPreserveEN)　　[Substituição de Texto](https://github.com/neavo/LinguaGacha/wiki/ReplacementEN)
-  - [Prompts Personalizados](https://github.com/neavo/LinguaGacha/wiki/CustomPromptEN)　　[Laboratório](https://github.com/neavo/LinguaGacha/wiki/LaboratoryEN)　　[Configurações](https://github.com/neavo/LinguaGacha/wiki/SettingsEN)　　[Otimizador MTool](https://github.com/neavo/LinguaGacha/wiki/MToolOptimizerEN)　　[Modo CLI](https://github.com/neavo/LinguaGacha/wiki/CLIModeEN)　　[Recursos Avançados](https://github.com/neavo/LinguaGacha/wiki/AdvancedFeaturesEN)
+  - [Prompts Personalizados](https://github.com/neavo/LinguaGacha/wiki/CustomPromptEN)　　[Configurações](https://github.com/neavo/LinguaGacha/wiki/SettingsEN)　　[Otimizador MTool](https://github.com/neavo/LinguaGacha/wiki/MToolOptimizerEN)　　[Modo CLI](https://github.com/neavo/LinguaGacha/wiki/CLIModeEN)　　[Recursos Avançados](https://github.com/neavo/LinguaGacha/wiki/AdvancedFeaturesEN)
 - **Melhores Práticas**
   - [Melhores Práticas para Áudio e Vídeo](https://github.com/neavo/LinguaGacha/wiki/MediaEN)
   - [Melhores Práticas para Tradução de Alta Qualidade de Quadrinhos e Imagens](https://github.com/neavo/LinguaGacha/wiki/ImageEN)
@@ -83,11 +100,12 @@
 - Mais detalhes sobre cada recurso podem ser encontrados na [Wiki](https://github.com/neavo/LinguaGacha/wiki)
 
 ## 📅 Atualizações Recentes
-- 20261206 v0.145.5
-  - Novo sistema de `gerenciamento de modelos`
-    - Suporte ao `Antigravity` [#1161](../../issues/1161)
-    - Suporte a `modelos de busca` personalizados [#1163](../../issues/1163)
-  - Correções e melhorias [#1159](../../issues/1159) [#1165](../../issues/1165) [#1169](../../issues/1169) [#1171](../../issues/1171) [#1172](../../issues/1172) [#1173](../../issues/1173) [#1175](../../issues/1175) [#1179](../../issues/1179)
+- 20261213 v0.149.0
+  - Novas habilidades de formato para motores de `GALGAME`
+    - `Bruns` [#1218](../../issues/1218) `YU-RIS` [#1215](../../issues/1215)
+    - `Selene` [#1219](../../issues/1219) `Artemis` [#1221](../../issues/1221)
+  - Melhoria significativa na precisão da linha do tempo das traduções de áudio [#1214](../../issues/1214)
+  - Correções e melhorias [#1216](../../issues/1216) [#1220](../../issues/1220)
 
 ## ❓ Perguntas frequentes
 - Posso traduzir sem usar o `AGENT`\

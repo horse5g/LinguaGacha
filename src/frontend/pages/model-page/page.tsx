@@ -66,13 +66,13 @@ export function ModelPage(): JSX.Element {
 
   const editing_antigravity = active_provider !== null && active_provider.auth === "agyacp";
   const acp = useAntigravityAuthSnapshot(antigravity_setup_open || editing_antigravity);
+  if (antigravity_setup_open && acp?.status === "connected") set_antigravity_setup_open(false);
   const close_antigravity_settings = useEffectEvent(() => {
     if (editing_antigravity) model_page_state.close_dialog();
   });
-  // ACP 断连时关闭已打开的设置弹窗，连通后自动收起安装引导。
+  // ACP 断连时关闭已打开的设置弹窗。
   useEffect(() => {
     if (acp?.status === "disconnected") close_antigravity_settings();
-    if (acp?.status === "connected") set_antigravity_setup_open(false);
   }, [acp?.status]);
 
   const catalog_by_id = useMemo(
@@ -171,7 +171,7 @@ export function ModelPage(): JSX.Element {
     if (!usage || event.canceled) return;
     if (group === "search") {
       const entry = search_entries.get(id);
-      if (usage === "agent_search" && entry) {
+      if (usage === "agent_search" && entry?.configured) {
         void model_page_state.request_select_model_usage({ target: usage, entry_id: entry.id });
       }
       return;
@@ -366,6 +366,7 @@ export function ModelPage(): JSX.Element {
                   <ProviderItemChip
                     key={id}
                     item={{ id, name: entry.name, group: "search" }}
+                    disconnected={!entry.configured}
                     icon={entry.icon}
                     index={index}
                     drag_disabled={drag_disabled}

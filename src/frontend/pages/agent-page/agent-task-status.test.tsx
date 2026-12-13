@@ -1,111 +1,130 @@
-import type { BatchTaskSummaryDisplay } from "@frontend/features/batch-task/batch-task-display";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { batch_task_metrics, empty_batch_task_list_snapshot } from "@shared/batch-task";
-import { create_batch_task_snapshot, empty_batch_task_progress } from "@domain/batch-task";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { BatchTaskSummaryDisplay } from "@frontend/features/batch-task/batch-task-display";
+import { TooltipProvider } from "@frontend/widgets/tooltip";
 import { AgentTaskStatus } from "./agent-task-status";
 
-const task = vi.hoisted(() => ({
-  metrics: {} as ReturnType<typeof batch_task_metrics>,
-  summary: {} as BatchTaskSummaryDisplay,
-  open: vi.fn(),
+type MockBatchTaskSession = {
+  summary: BatchTaskSummaryDisplay;
+  metrics: {
+    kind: "translation" | null;
+    completion_percent: number | null;
+  };
+  open_task_detail_sheet: () => void;
+};
+
+const session_state = vi.hoisted(() => ({
+  current: undefined as MockBatchTaskSession | undefined,
 }));
+
 vi.mock("@frontend/app/locale/locale-context", () => ({
-  useI18n: () => ({ t: (key: string) => key }),
+  useI18n: () => ({ t: (key: string) => key, locale: "zh-CN" }),
 }));
 vi.mock("@frontend/app/session/batch-task/batch-task-session-context", () => ({
-  useBatchTaskSession: () => ({
-    metrics: task.metrics,
-    summary: task.summary,
-    open_task_detail_sheet: task.open,
-  }),
+  useBatchTaskSession: () => session_state.current!,
 }));
 
+/** 构造无活跃批量任务的默认会话替身。 */
+function create_idle_session(): MockBatchTaskSession {
+  return {
+    summary: {
+      status_text: "翻译中",
+      speed_text: null,
+      tone: "neutral",
+      detail_tooltip_text: "点击查看详情",
+    },
+    metrics: { kind: null, completion_percent: null },
+    open_task_detail_sheet: vi.fn(),
+  };
+}
+
+/** 派发鼠标移入事件以触发 Base UI 的悬停提示。 */
+async function hover(target: HTMLElement): Promise<void> {
+  await act(async () => {
+    target.dispatchEvent(new MouseEvent("mouseenter", { bubbles: true }));
+    target.dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
+    target.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerType: "mouse" }));
+  });
+}
+
+/** 派发鼠标移出事件以收起提示。 */
+async function leave(target: HTMLElement): Promise<void> {
+  await act(async () => {
+    target.dispatchEvent(new MouseEvent("mouseleave", { bubbles: true }));
+    target.dispatchEvent(new PointerEvent("pointerleave", { bubbles: true, pointerType: "mouse" }));
+  });
+}
+
 describe("AgentTaskStatus", () => {
-  let root: Root | null = null;
   let container: HTMLDivElement | null = null;
+  let root: Root | null = null;
+
+  beforeEach(() => {
+    session_state.current = create_idle_session();
+    container = document.body.appendChild(document.createElement("div"));
+    root = createRoot(container);
+  });
+
   afterEach(async () => {
-    await act(async () => root?.unmount());
+    if (root !== null) await act(async () => root?.unmount());
     container?.remove();
-    root = null;
     container = null;
-    task.open.mockClear();
+    root = null;
+    vi.restoreAllMocks();
   });
-  /** 在同一挂载中切换批量任务终态，验证 `doing` 的恢复。 */
-  async function render(
-    status: "running" | "stopping" | "stopped",
-    doing: string | null,
-    percent: number | null = 80,
-    running = true,
-  ): Promise<HTMLDivElement> {
-    const run = {
-      ...create_batch_task_snapshot("fixture", "translation", "standalone"),
-      status: status === "stopped" ? ("running" as const) : status,
-      progress:
-        percent === null
-          ? null
-          : {
-              ...empty_batch_task_progress("item", 400),
-              succeeded: percent * 4,
-            },
-    };
-    task.metrics = batch_task_metrics(
-      {
-        ...empty_batch_task_list_snapshot(),
-        tasks: status === "stopped" ? [] : [run],
-      },
-      0,
+
+  /** 在共享提示上下文中挂载状态位组件。 */
+  async function render_status(props: { doing: string | null; running: boolean }): Promise<void> {
+    await act(async () =>
+      root?.render(
+        <TooltipProvider delay={0}>
+          <AgentTaskStatus {...props} />
+        </TooltipProvider>,
+      ),
     );
-    const active = status !== "stopped";
-    task.summary = {
-      status_text: status === "stopping" ? "停止摘要" : active ? "运行摘要" : "无任务",
-      speed_text: active ? "10.00 T/s" : null,
-      tone: status === "stopping" ? "warning" : active ? "success" : "neutral",
-      detail_tooltip_text: "查看详情",
-    };
-    if (container === null) {
-      container = document.createElement("div");
-      document.body.append(container);
-      root = createRoot(container);
-    }
-    await act(async () => root?.render(<AgentTaskStatus doing={doing} running={running} />));
-    return container;
   }
-  it("批量任务期间替换 doing 并打开详情，停止后恢复最新事项", async () => {
-    const doing = "检查章节";
-    const view = await render("running", doing);
-    expect(view.textContent).toContain("运行摘要");
-    expect(view.textContent).not.toContain(doing);
-    await act(async () => view.querySelector("button")?.click());
-    expect(task.open).toHaveBeenCalledOnce();
-    await render("stopping", "汇总结果");
-    expect(view.querySelector("button")?.textContent).toContain("停止摘要");
-    await render("stopped", "汇总结果");
-    expect(view.querySelector('[role="status"]')?.textContent).toContain("汇总结果");
-  });
-  it("没有 doing 也显示批量任务入口，结束后收起", async () => {
-    const view = await render("running", null);
-    expect(view.querySelector("button")).not.toBeNull();
-    await render("stopped", null);
-    expect(view.innerHTML).toBe("");
+
+  it("无活跃批量任务时按 doing 渲染状态条，悬停展示完整文本提示并在移出后收起", async () => {
+    await render_status({ doing: null, running: false });
+    expect(container!.firstElementChild).toBeNull();
+
+    const full_text = "正在核对第 12 章长对话术语一致性并整理待回写条目清单";
+    await render_status({ doing: full_text, running: true });
+
+    const status = container!.querySelector<HTMLElement>('.agent-doing[role="status"]');
+    expect(status).not.toBeNull();
+    expect(status!.textContent).toContain(full_text);
+
+    await hover(status!);
+    expect(document.body.querySelector('[role="tooltip"]')?.textContent).toBe(full_text);
+
+    await leave(status!);
+    expect(document.body.querySelector('[role="tooltip"]')).toBeNull();
   });
 
-  it("运行状态独立控制动画，停止后保留文本并允许清空", async () => {
-    const text = "检查第三章的术语一致性";
-    const view = await render("stopped", text);
-    expect(view.querySelector(".agent-status-mark--running")).not.toBeNull();
-    await render("stopped", text, 80, false);
-    expect(view.querySelector('[role="status"]')?.textContent).toContain(text);
-    expect(view.querySelector(".agent-status-mark--running")).toBeNull();
-    await render("stopped", null, 80, false);
-    expect(view.innerHTML).toBe("");
-  });
+  it("批量任务活跃时由摘要卡片占位并可打开详情，不显示 doing 状态条", async () => {
+    const open_detail = vi.fn();
+    session_state.current = {
+      summary: {
+        status_text: "翻译中",
+        speed_text: "1.80 KT/S",
+        tone: "success",
+        detail_tooltip_text: "点击查看详情",
+      },
+      metrics: { kind: "translation", completion_percent: 45 },
+      open_task_detail_sheet: open_detail,
+    };
 
-  it("本轮目标就绪后将处理进度传入摘要", async () => {
-    const view = await render("running", null, null);
-    expect(view.querySelector('[role="progressbar"]')).toBeNull();
-    await render("running", null, 80);
-    expect(view.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow")).toBe("80");
+    await render_status({ doing: "核对术语表", running: true });
+
+    expect(container!.querySelector(".agent-doing")).toBeNull();
+    const summary_button = container!.querySelector<HTMLButtonElement>(
+      "button.agent-translation-status",
+    );
+    expect(summary_button).not.toBeNull();
+
+    await act(async () => summary_button!.click());
+    expect(open_detail).toHaveBeenCalledOnce();
   });
 });

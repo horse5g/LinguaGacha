@@ -200,4 +200,51 @@ export const en_us_agent_page = {
     never_remind: "Don't remind again",
     open_github: "Go to GitHub",
   },
+  mascot: {
+    celebrate: {
+      a: "Mission accomplished!",
+      b: "All done, Aibō~",
+      c: "Hmph, piece of cake!",
+      d: "You can always count on me!",
+    },
+    happy: {
+      a: "Mmm… one more pat is fine",
+      b: "What is it, Aibō~",
+      c: "Hehe~",
+    },
+    pout: {
+      a: "Hey, stop poking me!",
+      b: "I-I'm not blushing!",
+      c: "Poke me again and I'll ignore you, hmph!",
+    },
+    bump: {
+      a: "Whoa~",
+      b: "Ouch, almost bumped my head!",
+      c: "Throw me gently, Aibō~",
+    },
+    dizzy: {
+      a: "Ugh… everything's spinning…",
+      b: "Aibō, that was way too high!",
+    },
+    working: {
+      a: "Hmm… let me figure out the best way~",
+      b: "Working on it carefully, hang tight~",
+      c: "No rush, Aibō, leave it to me~",
+    },
+    batch_working: {
+      a: "Translating at full speed!",
+      b: "One after another, making steady progress~",
+      c: "Hmph, a batch like this is nothing!",
+    },
+    tips: {
+      search_model: {
+        a: "💡 Set up a search model so I can look things up online for you~",
+        b: "💡 Give me a search model and I'll nail character names and lore way more accurately!",
+      },
+      media_model: {
+        a: "💡 Set Gemini or similar as the media model for even better audio & video results~",
+        b: "💡 Set the media model to Gemini and I'll recognize audio & video way more accurately!",
+      },
+    },
+  },
 } as const;

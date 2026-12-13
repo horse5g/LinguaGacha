@@ -1,6 +1,8 @@
 import {
   SEARCH_PROVIDERS,
+  has_configured_search_api_key,
   is_search_provider_id,
+  resolve_active_search_model,
   valid_search_key,
   normalize_search_models,
   type SearchModelConfig,
@@ -18,7 +20,6 @@ import { AppSettingService } from "../app/app-setting-service";
 import { list_available_models } from "../llm/provider-model-list";
 import type { ChatGPTAuthService } from "../auth/chatgpt-auth-service";
 import {
-  adjust_model_thinking_level,
   resolve_model_capability,
   type ModelProviderCatalogReader,
   type ResolvedModelCapability,
@@ -32,6 +33,7 @@ import {
   DEFAULT_CUSTOM_PROVIDER_ID,
   MODEL_AUTH_CAPABILITIES,
   MODEL_GROUPS,
+  adjust_model_thinking_level,
   build_runtime_model_config,
   create_provider_config,
   create_provider_model_entry,
@@ -49,7 +51,12 @@ import {
   type ProviderConfig,
   type ProviderModelConfig,
 } from "../../domain/model";
-import { is_json_record, type JsonRecord, type MutableJsonRecord } from "../../domain/json";
+import {
+  is_json_record,
+  read_json_string,
+  type JsonRecord,
+  type MutableJsonRecord,
+} from "../../domain/json";
 import { ModelTest } from "./model-test";
 import { read_config_provider_records } from "./model-config-resolver";
 import { resolve_app_locale } from "../../domain/app-language";
@@ -237,13 +244,16 @@ export class ModelService {
   /** 模型选择和显式思考等级在同一配置副本中校验，并由唯一出口保存一次。 */
   public select_model(request: JsonRecord): ModelSelectionSnapshot {
     const target = request["target"];
-    // 搜索用途独立指向内置搜索供应商，不承载 LLM 思考等级。
+    // 搜索用途独立指向已配置密钥的搜索供应商（或 null 表示未设置），不承载 LLM 思考等级。
     if (target === "agent_search") {
       const id = request["entry_id"];
-      if (!is_search_provider_id(id) || Object.hasOwn(request, "thinking_level")) {
+      if ((id !== null && !is_search_provider_id(id)) || Object.hasOwn(request, "thinking_level")) {
         fail_validation();
       }
       const { config, providers } = this.load_setting_with_providers();
+      if (id !== null && resolve_active_search_model(id, config.search_models) === null) {
+        fail_validation("entry_id");
+      }
       config.model_selection.agent_search = id;
       this.save_providers(config, providers);
       return this.build_selection_snapshot(config, providers);
@@ -307,7 +317,7 @@ export class ModelService {
 
   /** 更新供应商级连接与显示名，协议切换时同步联动旗下所有模型能力与速度档位。 */
   public update_provider(request: JsonRecord): ModelPageSnapshotResponse {
-    const provider_id = String(request["provider_id"] ?? "").trim();
+    const provider_id = read_json_string(request["provider_id"]).trim();
     const patch = request["patch"];
     if (!is_json_record(patch)) {
       fail_validation();
@@ -398,7 +408,7 @@ export class ModelService {
 
   /** 深拷贝用户供应商及旗下全部模型（全部生成新 UUID），插在源供应商紧后一位。 */
   public copy_provider(request: JsonRecord): ModelPageSnapshotResponse {
-    const provider_id = String(request["provider_id"] ?? "").trim();
+    const provider_id = read_json_string(request["provider_id"]).trim();
     const { config, providers } = this.load_setting_with_providers();
     const { index, entry } = this.find_provider_or_raise(providers, provider_id);
     if (entry.rule.group === "llm_preset") {
@@ -425,7 +435,7 @@ export class ModelService {
 
   /** 删除用户供应商（至少保留 1 个用户供应商），并自动修复被级联删除模型的用途槽。 */
   public delete_provider(request: JsonRecord): ModelPageSnapshotResponse {
-    const provider_id = String(request["provider_id"] ?? "").trim();
+    const provider_id = read_json_string(request["provider_id"]).trim();
     const { config, providers } = this.load_setting_with_providers();
     const { index, entry } = this.find_provider_or_raise(providers, provider_id);
     if (entry.rule.group === "llm_preset") {
@@ -449,7 +459,7 @@ export class ModelService {
 
   /** 重置预设供应商连接与默认单模型，并平滑修复指向该预设旧模型的用途槽。 */
   public reset_preset_provider(request: JsonRecord): ModelPageSnapshotResponse {
-    const provider_id = String(request["provider_id"] ?? "").trim();
+    const provider_id = read_json_string(request["provider_id"]).trim();
     const { config, providers } = this.load_setting_with_providers();
     const { index, entry } = this.find_provider_or_raise(providers, provider_id);
     if (entry.rule.group !== "llm_preset") {
@@ -487,7 +497,7 @@ export class ModelService {
     if (!Array.isArray(ordered_ids_raw) || ordered_ids_raw.length === 0) {
       fail_validation();
     }
-    const first_id = String(ordered_ids_raw[0] ?? "").trim();
+    const first_id = read_json_string(ordered_ids_raw[0]).trim();
     if (!first_id) {
       fail_validation();
     }
@@ -543,7 +553,7 @@ export class ModelService {
 
   /** 向指定供应商批量追加 1..N 个模型（自动去重已有项，净新增为空时拒绝）。 */
   public add_provider_models(request: JsonRecord): ModelPageSnapshotResponse {
-    const provider_id = String(request["provider_id"] ?? "").trim();
+    const provider_id = read_json_string(request["provider_id"]).trim();
     const raw_model_ids = request["model_ids"];
     if (!Array.isArray(raw_model_ids) || raw_model_ids.length === 0) {
       fail_validation("model_ids");
@@ -578,8 +588,8 @@ export class ModelService {
 
   /** 更新供应商下单个模型参数（支持全模型修改 `model_id`，校验同供应商唯一性并重算能力）。 */
   public update_provider_model(request: JsonRecord): ModelPageSnapshotResponse {
-    const provider_id = String(request["provider_id"] ?? "").trim();
-    const entry_id = String(request["id"] ?? "").trim();
+    const provider_id = read_json_string(request["provider_id"]).trim();
+    const entry_id = read_json_string(request["id"]).trim();
     const patch = request["patch"];
     if (!is_json_record(patch)) {
       fail_validation();
@@ -701,8 +711,8 @@ export class ModelService {
 
   /** 删除供应商下的单条模型（禁止删最后 1 个，悬空用途槽安全回退）。 */
   public delete_provider_model(request: JsonRecord): ModelPageSnapshotResponse {
-    const provider_id = String(request["provider_id"] ?? "").trim();
-    const entry_id = String(request["id"] ?? "").trim();
+    const provider_id = read_json_string(request["provider_id"]).trim();
+    const entry_id = read_json_string(request["id"]).trim();
     const { config, providers } = this.load_setting_with_providers();
     const { entry: provider_entry } = this.find_provider_or_raise(providers, provider_id);
     const { index: model_index } = this.find_model_in_provider_or_raise(provider_entry, entry_id);
@@ -721,7 +731,7 @@ export class ModelService {
 
   /** 按提交顺序重排指定供应商下的全部模型，要求完整覆盖且无重复。 */
   public reorder_provider_models(request: JsonRecord): ModelPageSnapshotResponse {
-    const provider_id = String(request["provider_id"] ?? "").trim();
+    const provider_id = read_json_string(request["provider_id"]).trim();
     const { config, providers } = this.load_setting_with_providers();
     const { entry: provider_entry } = this.find_provider_or_raise(providers, provider_id);
     provider_entry.models = this.reorder_by_ids(
@@ -736,7 +746,7 @@ export class ModelService {
   /** 组合供应商连接与目标模型配置，按当前目录校正后执行连通测试。 */
   public async test_provider_model(request: JsonRecord): Promise<ModelTestResponse> {
     const { config, provider, rule } = this.read_provider(request);
-    const entry_id = String(request["id"] ?? "").trim();
+    const entry_id = read_json_string(request["id"]).trim();
     const model = provider.models.find((item) => item.id === entry_id);
     if (!model) throw new AppErrors.AppError("model.not_found");
     // 测试前按最新能力目录校正思考等级与容量，确保与正式任务执行口径一致。
@@ -752,7 +762,7 @@ export class ModelService {
     return entry;
   }
 
-  /** 搜索供应商仅允许编辑独立密钥。 */
+  /** 搜索供应商仅允许编辑独立密钥；首次配置有效密钥且当前未设置时自动选中。 */
   public update_search_model(request: JsonRecord) {
     const patch = request["patch"];
     if (
@@ -765,14 +775,22 @@ export class ModelService {
     const { config, providers } = this.load_setting_with_providers();
     const entry = this.find_search_model(config.search_models, request["id"]);
     entry.api_key = patch["api_key"].trim();
+    if (has_configured_search_api_key(entry.api_key)) {
+      config.model_selection.agent_search ??= entry.id; // 仅在尚未启用搜索时自动绑定，不抢占已有选择
+    } else if (config.model_selection.agent_search === entry.id) {
+      config.model_selection.agent_search = null;
+    }
     return this.persist_config_and_build_snapshot(config, providers);
   }
 
-  /** 重置密钥并保留供应商的选择和顺序。 */
+  /** 重置密钥并保留供应商顺序；若当前搜索槽指向该供应商则置回未设置。 */
   public reset_search_model(request: JsonRecord) {
     const { config, providers } = this.load_setting_with_providers();
     const entry = this.find_search_model(config.search_models, request["id"]);
     entry.api_key = NO_KEY_REQUIRED;
+    if (config.model_selection.agent_search === entry.id) {
+      config.model_selection.agent_search = null;
+    }
     return this.persist_config_and_build_snapshot(config, providers);
   }
 
@@ -824,9 +842,9 @@ export class ModelService {
   /** 列表与测试请求只解析选定的供应商。 */
   private read_provider(request: JsonRecord) {
     const config = this.app_setting_service.read_setting();
-    const provider_id = String(request["provider_id"] ?? "").trim();
+    const provider_id = read_json_string(request["provider_id"]).trim();
     const record = read_config_provider_records(config).find(
-      (item) => String(item["id"] ?? "").trim() === provider_id,
+      (item) => read_json_string(item["id"]).trim() === provider_id,
     );
     if (!record) throw new AppErrors.AppError("model.not_found");
     const rule = this.providers.resolve(record["provider"]);
@@ -894,8 +912,12 @@ export class ModelService {
           : record;
       return this.normalize_provider_entry(provider, rule, catalog);
     });
-    const model_selection = this.normalize_selection_for_providers(selection, providers);
     const search_models = normalize_search_models(config["search_models"]);
+    const model_selection = this.normalize_selection_for_providers(
+      selection,
+      providers,
+      search_models,
+    );
     const updated: ModelSettings = { ...config, model_selection, search_models };
     // 仅当存在历史 `models` 键或任一受管配置发生实际变更时才落盘。
     if (persist_changes) {
@@ -994,10 +1016,11 @@ export class ModelService {
     throw new AppErrors.AppError("model.not_found");
   }
 
-  /** 只保留仍存在的模型 UUID；主控失效优先回退用户供应商首项，可跟随用途回退 null。 */
+  /** 只保留有效选择；主控回退首项，可跟随用途回退 null，未配密钥的搜索用途收口为 null。 */
   private normalize_selection_for_providers(
     value: unknown,
     providers: readonly NormalizedProvider[],
+    search_models: readonly SearchModelConfig[],
   ): ModelSelection {
     const selection = normalize_model_selection(value);
     const available_ids = new Set<string>();
@@ -1020,6 +1043,9 @@ export class ModelService {
         selection[usage] = null;
       }
     }
+    if (resolve_active_search_model(selection.agent_search, search_models) === null) {
+      selection.agent_search = null;
+    }
     return selection;
   }
 
@@ -1035,6 +1061,7 @@ export class ModelService {
           ...item,
           ...SEARCH_PROVIDERS[item.id],
           icon: this.providers.get_search_icon(item.id),
+          configured: has_configured_search_api_key(item.api_key),
         })),
         providers: providers.map(({ provider, rule, models }) => ({
           id: provider.id,
@@ -1083,10 +1110,11 @@ export class ModelService {
     }
     return {
       model_selection: { ...config.model_selection },
-      search_models: config.search_models.map(({ id }) => ({
+      search_models: config.search_models.map(({ id, api_key }) => ({
         id,
         name: SEARCH_PROVIDERS[id].name,
         icon: this.providers.get_search_icon(id),
+        configured: has_configured_search_api_key(api_key),
       })),
       models: options,
       providers: selection_providers,

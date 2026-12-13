@@ -26,7 +26,6 @@ export const ITEM_FILE_TYPES = [
   "KIRIKIRI",
   "ADVHD",
   "SIGLUS",
-  "RENPY_RPY",
   "RENPY",
   "RPGMAKER_MV_MZ",
   "RPGMAKER_RGSS",

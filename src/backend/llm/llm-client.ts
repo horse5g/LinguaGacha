@@ -4,14 +4,14 @@ import { is_json_record, read_json_record, read_json_integer } from "../../domai
 
 import { to_log_error, type LogError } from "../../shared/error";
 import {
-  read_model_request_snapshot,
+  build_model_request_snapshot,
+  read_request_connection,
   read_request_timeout_ms,
   type ModelRequestSnapshot,
 } from "./llm-request";
 import { resolve_one_shot_pi_request } from "./llm-pi";
-import { resolve_model_capability, type ModelProviderCatalogReader } from "./model-capability";
+import { resolve_connection_capability, type ModelProviderCatalogReader } from "./model-capability";
 import type { PiModelCatalogReader } from "./pi-model-catalog";
-import { normalize_model_agent_config } from "../../domain/model-agent";
 import type { LLMRequestBody, LLMClientPort, LLMRequestResult } from "./llm-types";
 import type { ChatGPTAuthService } from "../auth/chatgpt-auth-service";
 import { AppError } from "../../shared/error";
@@ -88,15 +88,24 @@ export class LLMClient implements LLMClientPort {
     const request_signal = AbortSignal.any([signal, deadline.signal]);
     const timer = setTimeout(() => deadline.abort(), read_request_timeout_ms(body.config_snapshot));
     try {
-      snapshot = read_model_request_snapshot(
-        body.model,
-        {
-          user_agent: this.options.userAgent,
-          session_id: body.run_id,
-        },
-        this.options.providers.resolve(read_json_record(body.model)["provider"]),
-      );
-      if (snapshot.protocol === "antigravity-acp") {
+      const record = read_json_record(body.model);
+      const { providers, catalog, userAgent } = this.options;
+      const connection = read_request_connection(record, providers.resolve(record["provider"]));
+      // ACP 自行管理单次请求，不读取 Pi 模型目录。
+      const capability =
+        connection.protocol === "antigravity-acp"
+          ? undefined
+          : resolve_connection_capability(
+              connection,
+              record["agent"],
+              catalog.read(),
+              providers.overrides,
+            );
+      snapshot = build_model_request_snapshot(record, connection, {
+        user_agent: capability?.request?.user_agent ?? userAgent,
+        session_id: body.run_id,
+      });
+      if (capability === undefined) {
         if (!this.options.acp) throw new AppError("runtime.internal_invariant");
         on_effective_model?.({
           model_id: snapshot.model_id,
@@ -104,17 +113,6 @@ export class LLMClient implements LLMClientPort {
         });
         return await this.options.acp.complete_one_shot(snapshot, body.messages, request_signal);
       }
-      const capability = resolve_model_capability(
-        {
-          provider: snapshot.provider,
-          protocol: snapshot.protocol,
-          api_url: snapshot.endpoint.base_url,
-          model_id: snapshot.model_id,
-          agent: normalize_model_agent_config(read_json_record(body.model)["agent"]).config, // 供 Anthropic 自动输出上限读取用户配置的模型最大输出
-        },
-        this.options.catalog.read(),
-        this.options.providers,
-      );
       const request = resolve_one_shot_pi_request(
         snapshot,
         body.messages,
@@ -151,9 +149,11 @@ export class LLMClient implements LLMClientPort {
         request.options.apiKey = auth.apiKey;
         Object.assign(request.options, observation.options);
       }
-      const message = await request
-        .stream(request.model, request.context, request.options)
-        .result();
+      const stream = request.stream(request.model, request.context, request.options);
+      for await (const _event of stream) {
+        // Pi 的 `result()` 只等待终态。及时消费增量事件，避免长输出在队列中积压。
+      }
+      const message = await stream.result();
       if (deadline.signal.aborted) return empty_llm_result({ timeout: true }); // 同时取消时以总时限为准
       if (signal.aborted) return empty_llm_result({ cancelled: true });
       if (payload_error !== null)

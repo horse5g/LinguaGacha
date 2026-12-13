@@ -4,10 +4,13 @@ import base64
 import hashlib
 import json
 import math
+import os
+import re
 import shutil
 import sys
 import threading
 import traceback
+from concurrent.futures import ThreadPoolExecutor
 from itertools import groupby
 from pathlib import Path
 
@@ -17,18 +20,25 @@ from PIL import Image
 
 # 隔离模式不含脚本目录，从技能目录导入同包模块。
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import ocr
-from channel import Channel
 import fill
+import ocr
 import repair
+from channel import Channel
 
-cv2.setNumThreads(1)
-IMAGE_SIZE, MODEL_STRIDE = 1600, 32
-CONF, IOU, MAX_DET, MAX_NMS = 0.25, 0.7, 300, 30000
-UNFRAMED_PADDING_RATIO = 0.5
-SCAN_PREVIEW_EDGE = 1600
-TEXT_MARGIN = 2
-QA_WEBP_QUALITY = 85
+cv2.setNumThreads(1)  # 页间由线程池并发，关闭 OpenCV 内部多线程避免线程超订。
+IMAGE_SIZE, MODEL_STRIDE = 1600, 32  # 气泡分割模型输入长边与步长对齐值。
+CONF, IOU, MAX_DET, MAX_NMS = (
+    0.25,
+    0.7,
+    300,
+    30000,
+)  # 气泡检测置信度、NMS 交并比与候选上限。
+UNFRAMED_PADDING_RATIO = 0.5  # 无框文字选区相对短边的外扩比例。
+INSPECT_PREVIEW_EDGE = 1600  # inspect_bubble_group 与 inspect_page 的默认预览长边像素。
+TEXT_MARGIN = 2  # 笔画邻域与消字越界补擦的扩张像素。
+QA_WEBP_QUALITY = (
+    75  # 与全局 AGENT_IMAGE_POLICY 保持一致，QA 图送入 emitImage 时免二次压缩。
+)
 PAGE_MAX_PIXELS = 100_000_000  # 与 src/shared/image-package.ts 的单页像素预算一致。
 Image.MAX_IMAGE_PIXELS = PAGE_MAX_PIXELS
 SOURCE_FORMATS = {
@@ -49,8 +59,19 @@ EXIF_ORIENTATION_TRANSPOSE = {
     7: Image.Transpose.TRANSVERSE,
     8: Image.Transpose.ROTATE_90,
 }
-GIF_ALPHA_THRESHOLD = 128
-QA_CHECKER_SIZE = 16
+GIF_ALPHA_THRESHOLD = 128  # GIF 导出二值透明的 alpha 切分门槛。
+QA_CHECKER_SIZE = 16  # 透明图预览棋盘格单格边长（像素）。
+INSPECT_NORM_SCALE = 1000  # 刻度定位参考图与手工多边形共用的归一化坐标上限。
+INSPECT_GRID_MAJOR = 100  # 刻度参考图主网格间距（归一化单位）。
+INSPECT_GRID_MINOR = 50  # 刻度参考图辅助网格间距（归一化单位）。
+EDIT_RING_RADIUS = 6  # 手工编辑消字时采样外环背景的半径（像素）。
+_MASK_PNG_PARAMS = (
+    cv2.IMWRITE_PNG_COMPRESSION,
+    1,
+)  # 纯内部二值掩码优先写盘速度，仍为无损 PNG。
+_INFERENCE_PAGE_WORKERS = (
+    4  # 扫描与准备阶段的页间并发上限，兼顾重叠收益与高分图峰值内存。
+)
 
 
 def load_source_image(path, *, orientation=None):
@@ -131,9 +152,9 @@ def save(file, image, extension=".png", parameters=()):
     return str(output.resolve())
 
 
-def forward(channel, kind, data):
-    """恢复气泡模型张量并校验通道长度。"""
-    header, payload = channel.request(kind, data).result()
+def _read_tensors(future):
+    """按应答头形状还原连续 float32 张量列表并校验总长度。"""
+    header, payload = future.result()
     values = np.frombuffer(payload, np.float32)
     results, offset = [], 0
     for shape in header["shapes"]:
@@ -143,6 +164,11 @@ def forward(channel, kind, data):
     if offset != len(values):
         raise ValueError("Invalid image model response")
     return results
+
+
+def forward(channel, kind, data):
+    """提交单次模型请求并恢复张量列表。"""
+    return _read_tensors(channel.request(kind, data))
 
 
 def model_input(image):
@@ -224,7 +250,7 @@ def postprocess(raw, proto, shape, input_shape):
             yy, xx = np.ogrid[:h, :w]
             mask &= (xx >= box[0]) & (xx < box[2]) & (yy >= box[1]) & (yy < box[3])
         yield (
-            dict(box=box.tolist(), score=float(scores[i])),
+            {"box": box.tolist(), "score": float(scores[i])},
             mask.astype(np.uint8) * 255,
         )
 
@@ -248,32 +274,14 @@ def read_layout_area(file, shape):
     return mask
 
 
-def detect_text(image, channel):
-    """整页等比缩放到 1280 像素预算后检测一次。"""
-    tensor = ocr.image_detection_input(image)
-    (probability,) = forward(channel, "detection", tensor)
-    return ocr.image_detection_records(probability, *image.shape[:2])
-
-
-def recognize_text(image, box, channel):
-    """从原图裁字，竖排逆时针旋转后按高 48 像素识别。"""
-    points = np.asarray(box, np.float32)
-    x0 = max(0, math.floor(points[:, 0].min()))
-    y0 = max(0, math.floor(points[:, 1].min()))
-    x1 = min(image.shape[1], math.ceil(points[:, 0].max()))
-    y1 = min(image.shape[0], math.ceil(points[:, 1].max()))
-    crop = image[y0:y1, x0:x1]
-    if not crop.size:
-        return "", 0.0
-    if crop.shape[0] > crop.shape[1]:
-        crop = cv2.rotate(crop, cv2.ROTATE_90_COUNTERCLOCKWISE)
-    tensor = ocr.recognition_input(crop)
-    header, payload = channel.request("recognition", tensor).result()
+def read_recognition_text(future):
+    """核对识别应答帧并提取去空白原文。"""
+    header, payload = future.result()
     if payload:
         raise ValueError("Recognition response must not contain a payload")
     text = header.get("text")
     if not isinstance(text, str):
-        raise ValueError("Invalid recognition response")
+        raise TypeError("Invalid recognition response")
     return text.strip()
 
 
@@ -298,10 +306,12 @@ def box_metrics(box):
 
 
 def interval_gap(a0, a1, b0, b1):
+    """返回两个闭区间之间的非负间距，重叠时为 0。"""
     return max(0.0, max(a0, b0) - min(a1, b1))
 
 
 def interval_overlap(a0, a1, b0, b1):
+    """返回两个闭区间的重叠长度，分离时为 0。"""
     return max(0.0, min(a1, b1) - max(a0, b0))
 
 
@@ -313,10 +323,58 @@ def text_angle(box):
     return math.degrees(math.atan2(float(edge[1]), float(edge[0]))) % 180
 
 
-def adjacent_text(left, right):
-    """按方向、投影、间距与短边尺度判断两个无框文字框是否同组。"""
-    lx0, ly0, lx1, ly1, lw, lh = box_metrics(left["box"])
-    rx0, ry0, rx1, ry1, rw, rh = box_metrics(right["box"])
+OVERLAP_MERGE_RATIO = 0.25  # 重叠面积占较小框达该比例时视为同组手绘字或附着注音。
+PANEL_BORDER_DARK_MAX, PANEL_BORDER_COVERAGE = (
+    80,
+    0.85,
+)  # 贯通分镜黑框线的亮度与覆盖率门槛。
+
+
+def _separated_by_panel_border(gray, ma, mb):
+    """检查两框间隙带是否存在贯通重叠区的深色分镜框线。"""
+    h, w = gray.shape
+    lx0, ly0, lx1, ly1, _, _ = ma
+    rx0, ry0, rx1, ry1, _, _ = mb
+    # 水平间隙：拦截竖排对白与页边广告跨黑框线粘连。
+    hx0, hx1 = max(0, int(min(lx1, rx1))), min(w, int(max(lx0, rx0)))
+    hy0, hy1 = max(0, int(max(ly0, ry0))), min(h, int(min(ly1, ry1)))
+    if hx1 - hx0 >= 2 and hy1 - hy0 >= 12:
+        strip = gray[hy0:hy1, hx0:hx1]
+        if (
+            float(np.mean(strip < PANEL_BORDER_DARK_MAX, axis=0).max())
+            >= PANEL_BORDER_COVERAGE
+        ):
+            return True
+    # 垂直间隙：拦截上下分镜跨黑框线粘连。
+    vx0, vx1 = max(0, int(max(lx0, rx0))), min(w, int(min(lx1, rx1)))
+    vy0, vy1 = max(0, int(min(ly1, ry1))), min(h, int(max(ly0, ry0)))
+    if vy1 - vy0 >= 2 and vx1 - vx0 >= 12:
+        strip = gray[vy0:vy1, vx0:vx1]
+        if (
+            float(np.mean(strip < PANEL_BORDER_DARK_MAX, axis=1).max())
+            >= PANEL_BORDER_COVERAGE
+        ):
+            return True
+    return False
+
+
+def adjacent_text(left, right, gray=None):
+    """按分镜框线、重叠、方向、投影、间距与短边尺度判断两个无框文字框是否同组。"""
+    ma = box_metrics(left["box"])
+    mb = box_metrics(right["box"])
+    lx0, ly0, lx1, ly1, lw, lh = ma
+    rx0, ry0, rx1, ry1, rw, rh = mb
+    if gray is not None and _separated_by_panel_border(gray, ma, mb):
+        return False
+
+    # 显著重叠的手绘无框字直接归组，避免同一句大字被短边尺度差拆碎。
+    ov_x = interval_overlap(lx0, lx1, rx0, rx1)
+    ov_y = interval_overlap(ly0, ly1, ry0, ry1)
+    if ov_x > 0 and ov_y > 0:
+        min_area = max(1.0, min((lx1 - lx0) * (ly1 - ly0), (rx1 - rx0) * (ry1 - ry0)))
+        if (ov_x * ov_y) / min_area >= OVERLAP_MERGE_RATIO:
+            return True
+
     left_vertical, right_vertical = lh > lw * 1.5, rh > rw * 1.5
     angle = abs(text_angle(left["box"]) - text_angle(right["box"]))
     if left_vertical != right_vertical or min(angle, 180 - angle) > 15:
@@ -342,11 +400,13 @@ def adjacent_text(left, right):
     return same_line or stacked
 
 
-def group_unframed(records):
-    """用并查集合并相邻无框文字，规则只依赖本页几何。"""
+def group_unframed(records, image=None):
+    """用并查集合并相邻无框文字，并用画面灰度拦截跨分镜框线粘连。"""
+    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY) if image is not None else None
     parent = list(range(len(records)))
 
     def find(index):
+        """路径压缩查找并查集根节点。"""
         while parent[index] != index:
             parent[index] = parent[parent[index]]
             index = parent[index]
@@ -355,7 +415,7 @@ def group_unframed(records):
     for left in range(len(records)):
         for right in range(left + 1, len(records)):
             a, b = find(left), find(right)
-            if a != b and adjacent_text(records[left], records[right]):
+            if a != b and adjacent_text(records[left], records[right], gray):
                 parent[b] = a
     groups = {}
     for index, record in enumerate(records):
@@ -405,32 +465,70 @@ def join_text_fragments(fragments):
 
 
 def ordered_text(records, direction):
-    """区域内横排从上到下、竖排从右到左，按自然语流拼接正文。"""
-    if direction == "vertical-rl":
-        records.sort(
-            key=lambda record: (
-                -box_metrics(record["box"])[0],
-                box_metrics(record["box"])[1],
-            )
+    """先按 y 区间分带，再在带内按阅读方向排序，避免多段文字交错洗牌。"""
+    if len(records) <= 1:
+        return join_text_fragments(record["text"] for record in records)
+
+    def core_bounds(record):
+        """返回文字行核心框的轴对齐外接坐标。"""
+        pts = np.asarray(record.get("coreBox", record["box"]), np.float32)
+        return (
+            float(pts[:, 0].min()),
+            float(pts[:, 1].min()),
+            float(pts[:, 0].max()),
+            float(pts[:, 1].max()),
         )
-    else:
-        records.sort(
-            key=lambda record: (
-                box_metrics(record["box"])[1],
-                box_metrics(record["box"])[0],
-            )
+
+    # 按 coreBox 的 y 区间自上而下归并自然段落/行带，避免上下两段按 x 交错拼接。
+    indexed = sorted(
+        [(core_bounds(record), record) for record in records],
+        key=lambda item: item[0][1],
+    )
+    bands = []
+    for bounds, record in indexed:
+        _, y0, _, y1 = bounds
+        if not bands:
+            bands.append([y0, y1, [(bounds, record)]])
+            continue
+        band_y0, band_y1, members = bands[-1]
+        overlap = interval_overlap(band_y0, band_y1, y0, y1)
+        min_h = max(1.0, min(band_y1 - band_y0, y1 - y0))
+        same_band = (
+            overlap > 0 if direction == "vertical-rl" else overlap / min_h >= 0.3
         )
+        if same_band:
+            bands[-1][1] = max(band_y1, y1)
+            members.append((bounds, record))
+        else:
+            bands.append([y0, y1, [(bounds, record)]])
+
+    ordered = []
+    for _, _, members in bands:
+        if direction == "vertical-rl":
+            members.sort(key=lambda item: (-item[0][0], item[0][1]))
+        else:
+            members.sort(key=lambda item: (item[0][0], item[0][1]))
+        ordered.extend(record for _, record in members)
+    records[:] = ordered
     return join_text_fragments(record["text"] for record in records)
 
 
 def owner_for_text(record, occupied):
     """气泡至少覆盖一半文字框才取得归属，避免误收邻近的无框字。"""
-    support = np.zeros(occupied.shape, np.uint8)
-    cv2.fillConvexPoly(support, np.asarray(record["box"], np.int32), 255)
+    points = np.asarray(record["box"], np.int32)
+    h, w = occupied.shape
+    x0 = max(0, int(points[:, 0].min()))
+    y0 = max(0, int(points[:, 1].min()))
+    x1 = min(w, int(points[:, 0].max()) + 1)
+    y1 = min(h, int(points[:, 1].max()) + 1)
+    if x0 >= x1 or y0 >= y1:
+        return None
+    support = np.zeros((y1 - y0, x1 - x0), np.uint8)
+    cv2.fillConvexPoly(support, points - [x0, y0], 255)
     pixels = np.count_nonzero(support)
     if not pixels:
         return None
-    ids, counts = np.unique(occupied[support > 0], return_counts=True)
+    ids, counts = np.unique(occupied[y0:y1, x0:x1][support > 0], return_counts=True)
     ranked = [(int(count), int(owner)) for owner, count in zip(ids, counts) if owner]
     if not ranked:
         return None
@@ -460,28 +558,103 @@ def _text_candidate(region_id, group, kind, lines):
     }
 
 
+def _keep_major_mask(mask, *, min_pixels=64):
+    """过滤硬相减残留的碎片毛刺，仅保留有效主体连通分量。"""
+    total = int(np.count_nonzero(mask))
+    if total < min_pixels:
+        return np.zeros_like(mask, dtype=np.uint8)
+    count, labels, stats, _ = cv2.connectedComponentsWithStats(
+        (mask > 0).astype(np.uint8)
+    )
+    threshold = max(min_pixels, total * PARTITION_RULES["min_area_ratio"])
+    keep = np.zeros(count, bool)
+    for index in range(1, count):
+        if stats[index, cv2.CC_STAT_AREA] >= threshold:
+            keep[index] = True
+    return np.where(keep[labels], 255, 0).astype(np.uint8)
+
+
+def _keep_text_components(mask, own_core):
+    """气泡避让非己方文字核后，仅保留包含己方文字的连通分量以清除断尾孤岛。"""
+    count, labels = cv2.connectedComponents((mask > 0).astype(np.uint8))
+    if count <= 2:
+        return mask
+    keep = np.zeros(count, bool)
+    keep[labels[(mask > 0) & (own_core > 0)]] = True
+    keep[0] = False
+    if not np.any(keep):
+        return mask
+    return np.where(keep[labels], 255, 0).astype(np.uint8)
+
+
 def scan_page(spec, root, channel):
     """先识别和分格。区域编号在选字前确定。"""
     page_id = spec["pageId"]
     image, orientation = load_source_image(root / spec["original"])
     image = inference_image(image)
     height, width = image.shape[:2]
+    # 同页并发提交气泡分割与文字检测，让主通道推理与本页 CPU 后处理无缝重叠。
     tensor = model_input(image)
-    raw, proto = forward(channel, "bubble", tensor)
-    occupied = np.zeros((height, width), np.uint16)
-    bubble_masks = {}
+    bubble_future = channel.request("bubble", tensor)
+    det_future = channel.request("detection", ocr.image_detection_input(image))
+    raw, proto = _read_tensors(bubble_future)
+
+    # 先在原始气泡掩码上归一化并剥离嵌套相减产生的碎片，再仅沿气泡外边界统一内缩，
+    # 使相邻/嵌套气泡的共享切口零缝隙，避免出现无法擦除的夹缝死角。
+    raw_occupied = np.zeros((height, width), np.uint16)
+    raw_bubbles = {}  # owner -> (内缩半径, 原始外接框)，限定局部切片避免每气泡整页扫描。
     for owner, (_, raw_mask) in enumerate(
         postprocess(raw, proto, (height, width), tensor.shape[2:]), 1
     ):
-        inner = fill.inset_selection(raw_mask)
-        inner[occupied > 0] = 0
-        if np.any(inner):
-            occupied[inner > 0] = owner
-            bubble_masks[owner] = inner
+        filled = fill.fill_holes(raw_mask)
+        bx, by, bw, bh = cv2.boundingRect(filled)
+        if not bw or not bh:
+            continue
+        roi = np.s_[by : by + bh, bx : bx + bw]
+        remain = np.where(raw_occupied[roi] == 0, filled[roi], 0)
+        cleaned = _keep_major_mask(remain)
+        if np.any(cleaned):
+            raw_occupied[roi][cleaned > 0] = owner
+            raw_bubbles[owner] = (fill.inset_radius(bw, bh), (bx, by, bw, bh))
 
+    occupied = np.zeros((height, width), np.uint16)
+    bubble_masks = {}
+    if raw_bubbles:
+        outer_dist = cv2.distanceTransform(
+            np.pad((raw_occupied > 0).astype(np.uint8), 1),
+            cv2.DIST_L2,
+            cv2.DIST_MASK_PRECISE,
+        )[1:-1, 1:-1]
+        for owner, (inset, (rx, ry, rw, rh)) in raw_bubbles.items():
+            roi = np.s_[ry : ry + rh, rx : rx + rw]
+            inner = _keep_major_mask(
+                ((raw_occupied[roi] == owner) & (outer_dist[roi] > inset)).astype(
+                    np.uint8
+                )
+                * 255
+            )
+            if np.any(inner):
+                occupied[roi][inner > 0] = owner
+                ix, iy, iw, ih = cv2.boundingRect(inner)
+                bubble_masks[owner] = (
+                    rx + ix,
+                    ry + iy,
+                    iw,
+                    ih,
+                    inner[iy : iy + ih, ix : ix + iw],
+                )
+
+    # 同页所有 OCR 候选框一次性异步入队，打满独立 CPU 识别通道流水线。
+    (probability,) = _read_tensors(det_future)
+    pending_ocr = []
+    for record in ocr.image_detection_records(probability, height, width):
+        rec_tensor = ocr.recognition_input(image, record["box"])
+        if rec_tensor is None:
+            continue
+        pending_ocr.append((record, channel.request("recognition", rec_tensor)))
     recognized = []
-    for record in detect_text(image, channel):
-        text = recognize_text(image, record["box"], channel)
+    for record, future in pending_ocr:
+        text = read_recognition_text(future)
         if not text:
             continue
         recognized.append(
@@ -494,77 +667,106 @@ def scan_page(spec, root, channel):
     for index, record in enumerate(recognized, 1):
         record["textBoxId"] = f"t{index:04d}"
 
+    # 真实文字核优先于别家气泡的无字溢出区：各气泡在局部切片内挖空非己方 OCR 框。
+    all_ocr_owner = np.zeros((height, width), np.int32)
+    by_owner = {}
+    for idx, record in enumerate(recognized, 1):
+        cv2.fillConvexPoly(all_ocr_owner, np.asarray(record["box"], np.int32), idx)
+        owner = record["owner"]
+        if owner is not None:
+            by_owner.setdefault(owner, []).append((idx, record))
+
     groups = []
-    for owner in bubble_masks:
-        members = [record for record in recognized if record["owner"] == owner]
-        if members:
-            groups.append(("bubble", members, bubble_masks[owner]))
-    outside = [record for record in recognized if record["owner"] is None]
-    for members in group_unframed(outside):
-        selection = np.zeros((height, width), np.uint8)
-        sizes = []
-        for record in members:
-            cv2.fillConvexPoly(selection, np.asarray(record["box"], np.int32), 255)
-            sizes.append(min(box_metrics(record["coreBox"])[4:]))
-        padding = max(4, round(float(np.median(sizes)) * UNFRAMED_PADDING_RATIO))
-        kernel = cv2.getStructuringElement(
-            cv2.MORPH_ELLIPSE, (padding * 2 + 1, padding * 2 + 1)
+    for owner, (bx, by, bw, bh, sub_bubble) in bubble_masks.items():
+        owned = by_owner.get(owner)
+        if not owned:
+            continue
+        members = [record for _, record in owned]
+        own_lookup = np.zeros(len(recognized) + 1, bool)
+        own_lookup[0] = True  # 0 表示无 OCR 覆盖，不属于非己方框。
+        for idx, _ in owned:
+            own_lookup[idx] = True
+        own_core = _box_mask(
+            (bh, bw),
+            [np.asarray(record["coreBox"], np.int32) - [bx, by] for record in members],
         )
-        groups.append(("unframed", members, cv2.dilate(selection, kernel)))
+        foreign_mask = ~own_lookup[all_ocr_owner[by : by + bh, bx : bx + bw]]
+        cleaned_bubble = sub_bubble.copy()
+        cleaned_bubble[foreign_mask & (own_core == 0)] = 0
+        cleaned_bubble = _keep_text_components(cleaned_bubble, own_core)
+        if np.any(cleaned_bubble):
+            groups.append(("bubble", members, (bx, by), cleaned_bubble))
+    outside = [record for record in recognized if record["owner"] is None]
+    for members in group_unframed(outside, image):
+        sizes = [min(box_metrics(record["coreBox"])[4:]) for record in members]
+        padding = max(4, round(float(np.median(sizes)) * UNFRAMED_PADDING_RATIO))
+        boxes = [np.asarray(record["box"], np.int32) for record in members]
+        xs = np.concatenate([pts[:, 0] for pts in boxes])
+        ys = np.concatenate([pts[:, 1] for pts in boxes])
+        x0 = max(0, int(xs.min()) - padding)
+        y0 = max(0, int(ys.min()) - padding)
+        x1 = min(width, int(xs.max()) + 1 + padding)
+        y1 = min(height, int(ys.max()) + 1 + padding)
+        sub = np.zeros((y1 - y0, x1 - x0), np.uint8)
+        for pts in boxes:
+            cv2.fillConvexPoly(sub, pts - [x0, y0], 255)
+        # 欧氏距离场替代大半径椭圆核膨胀，与圆形外扩等价且耗时与半径无关。
+        dist = cv2.distanceTransform(
+            (sub == 0).astype(np.uint8), cv2.DIST_L2, cv2.DIST_MASK_PRECISE
+        )
+        dilated = (dist <= padding + 0.5).astype(np.uint8) * 255
+        groups.append(("unframed", members, (x0, y0), dilated))
     detected_order = {id(record): index for index, record in enumerate(recognized)}
     groups.sort(
         key=lambda group: min(detected_order[id(record)] for record in group[1])
     )
 
     candidates = []
-    preview = image.copy()
-    for index, (kind, members, selection) in enumerate(groups, 1):
+    for index, (kind, members, origin, selection) in enumerate(groups, 1):
         group_id = f"r{index:04d}"
         direction = text_direction(members)
-        parts = split_bubble(selection, members, direction) if kind == "bubble" else []
-        color = (30, 180, 30) if kind == "bubble" else (220, 150, 20)
-        for child, (area, lines) in enumerate(parts or [(selection, members)], 1):
+        parts = (
+            split_bubble(selection, origin, members, direction)
+            if kind == "bubble"
+            else []
+        )
+        for child, ((ox, oy), area, lines) in enumerate(
+            parts or [(origin, selection, members)], 1
+        ):
             rid = f"{group_id}-{child}" if parts else group_id
             candidate = _text_candidate(rid, group_id, kind, lines)
             x, y, w, h = cv2.boundingRect(area)
-            save(root / "areas" / page_id / f"{rid}.png", area[y : y + h, x : x + w])
-            candidates.append({**candidate, "area": [x, y, w, h]})
-            contours, _ = cv2.findContours(
-                area, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
+            save(
+                root / "areas" / page_id / f"{rid}.png",
+                area[y : y + h, x : x + w],
+                parameters=_MASK_PNG_PARAMS,
             )
-            cv2.drawContours(preview, contours, -1, color, 2)
-            cv2.putText(preview, rid, (x, max(18, y)), 0, 0.55, color, 2)
-            for line in candidate["lines"]:
-                cv2.polylines(
-                    preview, [np.asarray(line["box"], np.int32)], True, color, 1
-                )
+            candidates.append({**candidate, "area": [ox + x, oy + y, w, h]})
     page = dict(
         spec, width=width, height=height, orientation=orientation, candidates=candidates
     )
-    scale = min(1.0, SCAN_PREVIEW_EDGE / max(height, width))
-    preview_path = save(
-        root / "diagnostics" / f"{page_id}.png",
-        cv2.resize(preview, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA),
-    )
-    return page, dict(
-        pageId=page_id,
-        relativePath=page["relativePath"],
-        preview=preview_path,
-        records=[
+    return page, {
+        "pageId": page_id,
+        "relativePath": page["relativePath"],
+        "records": [
             {key: candidate[key] for key in ("regionId", "group", "kind", "message")}
             for candidate in candidates
         ],
-    )
+    }
 
 
 def scan(args, channel):
-    """整批共享 OCR 与气泡分割会话，工作目录留待选字。"""
+    """整批共享 OCR 与气泡分割会话，按页并行重叠 CPU 后处理与模型推理。"""
     root = Path(args["output"])
-    results = [scan_page(page, root, channel) for page in args["pages"]]
+    results = _run_pages(
+        args["pages"],
+        lambda page: scan_page(page, root, channel),
+        max_workers=_INFERENCE_PAGE_WORKERS,
+    )
     (root / "scan.json").write_text(
         json.dumps([page for page, _ in results], ensure_ascii=False), encoding="utf-8"
     )
-    return dict(pages=[diagnostics for _, diagnostics in results])
+    return {"pages": [diagnostics for _, diagnostics in results]}
 
 
 def _box_mask(shape, boxes):
@@ -611,9 +813,13 @@ def _save_patch(
     member = f"patches/{page_id}/{region_id}.png"
     mask_member = f"patch-masks/{page_id}/{region_id}.png"
     save(root / member, pixels)
-    save(root / mask_member, covered.astype(np.uint8) * 255)
+    save(
+        root / mask_member,
+        covered.astype(np.uint8) * 255,
+        parameters=_MASK_PNG_PARAMS,
+    )
     left, top = origin
-    return dict(path=member, mask=mask_member, box=[left + x, top + y, w, h])
+    return {"path": member, "mask": mask_member, "box": [left + x, top + y, w, h]}
 
 
 def _read_candidate_mask(root, page_id, candidate):
@@ -635,14 +841,36 @@ def _box_union(boxes):
     return [left, top, right - left, bottom - top]
 
 
-def _alpha_text_mask(image, area, local, background_alpha):
+def _alpha_text_mask(image, area, local):
     """OCR 框可能切掉字缘，在已分配的区域内沿可见笔画补齐。"""
-    foreground = (image[:, :, 3] > background_alpha) & (area > 0)
+    foreground = (image[:, :, 3] > 0) & (area > 0)
     count, labels = cv2.connectedComponents(foreground.astype(np.uint8))
     touches_text = np.zeros(count, bool)
-    touches_text[labels[local > 0]] = True
+    touches_text[labels[local]] = True
     touches_text[0] = False
-    return np.where(touches_text[labels], 255, local).astype(np.uint8)
+    return (touches_text[labels] | local).astype(np.uint8) * 255
+
+
+def _inpaint(image, inference, origin, mask, target, channel, *, filled=None):
+    """用 LaMa 修复局部笔画，透明度沿用组背景的采样值。"""
+    # 混合修复只平滑合并后的外轮廓，避免接缝混回原笔画并被模型延续。
+    repaired = (
+        image.copy()
+        if filled is None
+        else fill.render_fill(image, filled | mask, target)
+    )
+    pixels = repair.inpaint(
+        inference,
+        mask,
+        origin,
+        lambda tensor: forward(channel, "inpaint", tensor)[0],
+        overlay=(filled, repaired) if filled is not None else None,
+    )
+    selected = mask > 0
+    repaired[selected, :3] = pixels
+    if image.shape[2] == 4:
+        repaired[selected, 3] = target[3]
+    return repaired
 
 
 def _prepare_group(
@@ -655,35 +883,43 @@ def _prepare_group(
     page_id,
     occupied,
     nearby,
+    layout_occupied,
     writing,
     channel,
-    variants,
-    previous_layout=None,
 ):
     """在组的局部坐标中消字，按格保存原图坐标的补丁与排版掩码。"""
     bounds = [candidate["area"] for candidate in candidates]
-    if previous_layout is not None:
-        previous, regions = previous_layout
-        # 已分配的无框文字版式可能延伸到原扫描范围之外。
-        bounds.extend(
-            regions[candidate["regionId"]]["box"]
-            for candidate in candidates
-            if candidate["regionId"] in available
-        )
+    # 将己方 OCR 框纳入裁图边界，使越出气泡安全掩码的字头/字尾也能被消字补齐。
+    img_h, img_w = original.shape[:2]
+    for candidate in candidates:
+        for line in candidate["lines"]:
+            pts = np.asarray(line["box"], np.int32)
+            bx, by, bw, bh = cv2.boundingRect(pts)
+            x0 = max(0, bx - TEXT_MARGIN)
+            y0 = max(0, by - TEXT_MARGIN)
+            x1 = min(img_w, bx + bw + TEXT_MARGIN)
+            y1 = min(img_h, by + bh + TEXT_MARGIN)
+            if x1 > x0 and y1 > y0:
+                bounds.append([x0, y0, x1 - x0, y1 - y0])
     x, y, w, h = _box_union(bounds)
     border = fill.CONTEXT_BORDER
     left, top = max(0, x - border), max(0, y - border)
     origin = (left, top)
-    group = np.s_[top : y + h + border, left : x + w + border]
+    group = np.s_[top : min(img_h, y + h + border), left : min(img_w, x + w + border)]
     image = original[group]
-    occupied, nearby, writing = occupied[group], nearby[group], writing[group]
+    occupied = occupied[group]
+    nearby = nearby[group]
+    layout_occupied = layout_occupied[group]
+    writing = writing[group]
     shape = image.shape[:2]
     selection = np.zeros(shape, np.uint8)
+    # 组内外环采样避开所有行，局部重做也要排除未选中的文字。
+    offset = np.array(origin, np.int32)
+    all_boxes = np.zeros(shape, np.uint8)
     blocks = []
     bubble = candidates[0]["kind"] == "bubble"
     whole = (
         bubble
-        and variants
         and len(candidates) > 1
         and all(candidate["regionId"] in available for candidate in candidates)
     )
@@ -695,176 +931,186 @@ def _prepare_group(
             _read_candidate_mask(root, page_id, candidate)
         )
         selection |= part_area
+        boxes = _box_mask(
+            shape,
+            [np.asarray(line["box"], np.int32) - offset for line in candidate["lines"]],
+        )
+        all_boxes |= boxes
         index = candidate["index"]
         pick = available.get(rid)
-        if previous_layout is None:
-            # OCR 归属优先，剩余像素按扫描顺序分配。
-            area = np.where(
-                ((occupied == 0) | (occupied == index)) & ~writing, part_area, 0
-            )
-            writing |= area > 0
-            if pick is None:
-                continue
-            box = list(cv2.boundingRect(area))
-        else:
-            if pick is None:
-                continue
-            # 补做同时遵守已入包的像素归属和原扫描范围，段落留白仅供绘字。
-            region = regions[rid]
-            x, y, w, h = region["box"]
-            x, y = x - left, y - top
-            box = [x, y, w, h]
-            area = np.zeros(shape, np.uint8)
-            crop = np.s_[y : y + h, x : x + w]
-            area[crop] = (
-                _read_packaged_area(previous, page_id, region) & part_area[crop]
-            )
-            # 旧包的排版区可能覆盖当前扫描中归给其他区的原字。
-            area[(occupied != 0) & (occupied != index)] = 0
-        # 笔画邻域只分给一块，局部重做与本次选字无关。
-        local = np.where(nearby == index, area, 0)
-        if not np.any(local):
-            raise ValueError(f"No writable text pixels in {rid}")
-        blocks.append((candidate, pick, box, local, area))
+        # 真实文字核（layout_occupied == index）永不被其他区域的空白占位抹掉；
+        # 无字空白区域按顺序分配（气泡先于无框）。
+        area = np.where(
+            (layout_occupied == index) | ((layout_occupied == 0) & ~writing),
+            part_area,
+            0,
+        )
+        writing |= area > 0
+        if pick is None:
+            continue
+        box = list(cv2.boundingRect(area))
+        blocks.append((candidate, pick, box, boxes, area))
     if not blocks:
         return
-    mode, color, target, opaque_only = fill.analyze_background(
-        image, selection, occupied
-    )
-    stroke_image = inference[group]
-    use_fill = mode == "fill"
-    if opaque_only:
-        opaque = image[:, :, 3] == 255
-    dark_background = (
-        cv2.cvtColor(np.uint8([[color[::-1]]]), cv2.COLOR_BGR2GRAY)[0, 0] < 128
-    )
+    mode, target, opaque_only = fill.analyze_background(image, selection, occupied)
+    opaque = image[:, :, 3] == 255 if opaque_only else None
     masks = {}
-    automatic = np.zeros(shape, np.uint8)  # 同组共用一次自动填色或 LaMa 修复。
-    for candidate, pick, _, local, part_area in blocks:
-        rid = candidate["regionId"]
-        if mode == "transparent":
-            mask = _alpha_text_mask(image, part_area, local, 0)
-            automatic |= mask
-            masks[rid] = (mask, mode)
-            continue
-        if opaque_only:
-            local = np.where(opaque, local, 0)
-            part_area = np.where(opaque, part_area, 0)
-            if not np.any(local):
-                continue
-        if use_fill and not pick.get("contour"):
-            mask = part_area if bubble else local
-            if not bubble and image.shape[2] == 4 and not opaque_only:
-                mask = _alpha_text_mask(image, part_area, local, target[3])
-                mask = part_area & cv2.dilate(mask, repair.ellipse(fill.CONTEXT_BORDER))
-            automatic |= mask
-            masks[rid] = (mask, "fill")
-            continue
-        boxes = [line["box"] for line in candidate["lines"]]
-        # 笔画和框尾可越过固定邻域，最终写回仍受区域掩码约束。
-        stroke = repair.text_mask(
-            stroke_image, part_area, boxes, origin, light_text=dark_background
-        )
-        if pick.get("contour"):
-            masks[rid] = (local if stroke is None else stroke, "contour")
-        elif stroke is not None:
-            masks[rid] = (stroke, "lama")
-            automatic |= stroke
+    fill_union = np.zeros(shape, np.uint8)
+    lama_union = np.zeros(shape, np.uint8)
+    margin_kernel = fill.ellipse(TEXT_MARGIN)
+    fill_bubble = bubble and mode == "solid"
 
-    # 气泡边缘只沿整个内缩掩码混合，分格沿内部切口共享同一份底图。
-    has_automatic = np.any(automatic)
-    if has_automatic and use_fill:
-        fill_area = selection if bubble else automatic
+    for candidate, _, _, boxes, area in blocks:
+        rid = candidate["regionId"]
+        # 笔画邻域只分给一块，越界补擦则按本区域完整 OCR 框判断。
+        local = (nearby == candidate["index"]) & (area > 0)
+        if not np.any(local):
+            raise ValueError(f"No writable text pixels in {rid}")
+        if mode == "transparent":
+            masks[rid] = _alpha_text_mask(image, area, local)
+            fill_union |= masks[rid]
+            continue
         if opaque_only:
-            fill_area = np.where(opaque, fill_area, 0)
-        repaired = fill.render_fill(image, fill_area, target)
-    else:
-        repaired = image.copy()
-    if has_automatic and mode == "transparent":
-        repaired[automatic > 0] = 0
-    elif has_automatic and not use_fill:
+            if not np.any(opaque & local):
+                continue
+            area = np.where(opaque, area, 0)
+
+        # 排版范围保持不变。补擦仅限本区域 OCR 框附近、组外且未分给其他区域的位置。
+        safe_outer = (
+            (cv2.dilate(boxes, margin_kernel) > 0)
+            & (selection == 0)
+            & ((layout_occupied == 0) | (layout_occupied == candidate["index"]))
+            & ~writing
+        )
+        if opaque_only:
+            safe_outer &= opaque
+        if fill_bubble:
+            # 整块填色能覆盖 OCR 漏掉的注音和标点。组外底色未知，只有可信笔画交给 LaMa。
+            fill_union |= area
+            masks[rid] = area
+            if not safe_outer.any():
+                continue
+
+        stroke = repair.text_mask(
+            inference[group],
+            np.where(safe_outer, 255, area),
+            candidate["lines"],
+            origin,
+            all_boxes,
+            mode=mode,
+            target=target,
+            overflow=fill_bubble,
+        )
+        if stroke is None:
+            continue
+        if fill_bubble:
+            extra = np.where(safe_outer, stroke, 0)
+            masks[rid] = area | extra
+            lama_union |= extra
+            continue
+
+        # 无框文字即使位于纯色底，也只擦除笔画，保留排版留白中的插画。
+        masks[rid] = stroke
+        if mode == "solid":
+            fill_union |= stroke
+        else:
+            lama_union |= stroke
+
+    repaired = None
+    if lama_union.any():
         try:
-            repaired[automatic > 0, :3] = repair.inpaint(
+            repaired = _inpaint(
+                image,
                 inference,
-                automatic,
                 origin,
-                lambda tensor: forward(channel, "inpaint", tensor)[0],
+                lama_union,
+                target,
+                channel,
+                filled=fill_union if fill_bubble else None,
             )
-            if image.shape[2] == 4:
-                repaired[automatic > 0, 3] = target[3]
-        except ValueError:
-            # 这些区域仍可导入，导出时保留原图，供 Agent 按需补做。
-            masks = {
-                rid: result for rid, result in masks.items() if result[1] != "lama"
-            }
+        except repair.InvalidInpaintOutput:
+            # 自动补擦失败时退回单独填色，重新平滑填色外缘。纯模型组保留原图。
+            pass
+    if repaired is None:
+        repaired = (
+            fill.render_fill(image, fill_union, target) if fill_union.any() else image
+        )
 
     part_records = []
     for candidate, pick, box, _, area in blocks:
         rid = candidate["regionId"]
-        background_color = color
         patch = None
         if rid in masks:
-            mask, method = masks[rid]
-            if method == "contour":
-                # 全透明底已单独处理，此处用组背景填补环带缺少样本的情况。
-                sampled = fill.sample_ring_color(
-                    image, mask, occupied, target, opaque_only=opaque_only
-                )
-                repaired[mask > 0] = sampled
-                if (
-                    image.shape[2] == 3 or opaque_only
-                ):  # 半透明底沿用按原字反推的参考色。
-                    background_color = sampled[:3][::-1].tolist()
             patch = _save_patch(
                 output,
                 page_id,
                 rid,
                 image,
                 repaired,
-                mask,
+                masks[rid],
                 origin,
-                omit_unchanged=method == "lama",
+                omit_unchanged=mode == "complex",
             )
+        text_color = fill.sample_text_color(
+            image,
+            area,
+            candidate["lines"],
+            origin,
+            all_boxes,
+            mode=mode,
+            target=target,
+            opaque_only=opaque_only,
+        )
         x, y, w, h = box
-        region = dict(
-            regionId=rid,
-            kind=candidate["kind"],
-            direction=candidate["direction"],
-            backgroundColor=background_color,
-            box=[left + x, top + y, w, h],
-            patch=patch,
-        )
-        record = dict(
-            pageId=page_id,
-            regionId=rid,
-            message=pick.get("message", candidate["message"]),
-        )
+        region = {
+            "regionId": rid,
+            "kind": candidate["kind"],
+            "direction": candidate["direction"],
+            "textColor": text_color,
+            "box": [left + x, top + y, w, h],
+            "patch": patch,
+        }
+        record = {
+            "pageId": page_id,
+            "regionId": rid,
+            "message": pick.get("message", candidate["message"]),
+        }
         part_records.append(record)
-        layout = area[y : y + h, x : x + w] if previous_layout is None else None
+        layout = area[y : y + h, x : x + w]
         yield region, record, layout
 
     if whole:
         part_ids = [record["regionId"] for record in part_records]
         whole_id = candidates[0]["group"]
         lines = [line for candidate in candidates for line in candidate["lines"]]
+        whole_color = fill.sample_text_color(
+            image,
+            selection,
+            lines,
+            origin,
+            all_boxes,
+            mode=mode,
+            target=target,
+            opaque_only=opaque_only,
+        )
         x, y, w, h = _box_union([block[2] for block in blocks])
         yield (
-            dict(
-                regionId=whole_id,
-                kind="bubble",
-                direction=text_direction(lines),
-                backgroundColor=color,
-                box=[left + x, top + y, w, h],
-                patch=None,
-                parts=part_ids,
-            ),
-            dict(
-                pageId=page_id,
-                regionId=whole_id,
-                message=join_text_fragments(
+            {
+                "regionId": whole_id,
+                "kind": "bubble",
+                "direction": text_direction(lines),
+                "textColor": whole_color,
+                "box": [left + x, top + y, w, h],
+                "patch": None,
+                "parts": part_ids,
+            },
+            {
+                "pageId": page_id,
+                "regionId": whole_id,
+                "message": join_text_fragments(
                     record["message"] for record in part_records
                 ),
-            ),
+            },
             None,  # 整泡复用子格的可写掩码。
         )
 
@@ -906,7 +1152,7 @@ def inspect_bubble_group(args, _channel):
     )
     image = inference_image(image)
     h, w = image.shape[:2]
-    scale = min(1.0, SCAN_PREVIEW_EDGE / max(h, w))
+    scale = min(1.0, INSPECT_PREVIEW_EDGE / max(h, w))
     preview = cv2.resize(image, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
     area = _group_area(root, page, group)
     contours, _ = cv2.findContours(area, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
@@ -1005,17 +1251,22 @@ def _repartition_group(root, page, group, correction):
 
 
 def _build_text_ownership(shape, candidates):
-    """返回实框归属和包含实框的邻域归属。同级取最近，等距沿用扫描顺序。"""
+    """返回背景采样实框归属、笔画邻域归属与排版避让归属。气泡优先，同级取最近。"""
     height, width = shape
     owners = np.zeros(shape, np.int32)
     priorities = np.zeros(shape, np.uint8)
     distances = np.full(shape, np.inf, np.float32)
+    # 排版避让单独构建：无框仅保留真实文字核，避免大字扩框侵占邻近气泡内部空白。
+    layout_owners = np.zeros(shape, np.int32)
+    layout_priorities = np.zeros(shape, np.uint8)
+    layout_distances = np.full(shape, np.inf, np.float32)
     box_priority = 2  # 实框优先于所有邻域，同为实框或邻域时气泡优先。
-    margin_kernel = repair.ellipse(TEXT_MARGIN)
+    margin_kernel = fill.ellipse(TEXT_MARGIN)
 
     for index, candidate in enumerate(candidates, 1):
         candidate["index"] = index
-        priority = 2 if candidate["kind"] == "bubble" else 1
+        bubble = candidate["kind"] == "bubble"
+        priority = 2 if bubble else 1
         boxes = np.asarray([line["box"] for line in candidate["lines"]], np.int32)
         core_boxes = np.asarray(
             [line["coreBox"] for line in candidate["lines"]], np.int32
@@ -1045,11 +1296,118 @@ def _build_text_ownership(shape, candidates):
         owners[crop][take] = index
         priorities[crop][take] = rank[take]
         distances[crop][take] = distance[take]
-    return np.where(priorities > box_priority, owners, 0), owners
+        layout_inside = inside if bubble else core_mask > 0
+        layout_take = layout_inside & (
+            (priority > layout_priorities[crop])
+            | (
+                (priority == layout_priorities[crop])
+                & (dist_to_core < layout_distances[crop])
+            )
+        )
+        layout_owners[crop][layout_take] = index
+        layout_priorities[crop][layout_take] = priority
+        layout_distances[crop][layout_take] = dist_to_core[layout_take]
+    return np.where(priorities > box_priority, owners, 0), owners, layout_owners
+
+
+def _prepare_page(page, selected, *, root, output, args, target, previous, channel):
+    """单页准备封包条目、消字补丁与排版掩码；页内保持先气泡后无框占位顺序。"""
+    page_id = page["pageId"]
+    repairing = target is not None and target["pageId"] == page_id
+    if selected or repairing:
+        for correction in args.get("partitions", []):
+            if correction["pageId"] != page_id:
+                continue
+            group_id = correction["group"]
+            old = _bubble_group(page, group_id)
+            corrected, new_picks = _repartition_group(root, page, old, correction)
+            start = page["candidates"].index(old[0])
+            page["candidates"][start : start + len(old)] = corrected
+            if repairing and group_id == target["group"]:
+                selected = new_picks
+    candidates = page.pop("candidates")
+    if not selected.keys() <= {candidate["regionId"] for candidate in candidates}:
+        raise ValueError(f"Unknown selected region on {page_id}")
+    page["regions"] = []
+    page_records = []
+    if not selected:
+        return page_records
+    original, _ = load_source_image(
+        root / page["original"], orientation=page["orientation"]
+    )
+    inference = inference_image(original)
+    shape = original.shape[:2]
+    occupied, nearby, layout_occupied = _build_text_ownership(shape, candidates)
+    writing = np.zeros(shape, bool)
+    if repairing:
+        for region in args["reserved"]:
+            x, y, w, h = region["box"]
+            mask = _read_packaged_area(previous, page_id, region)
+            writing[y : y + h, x : x + w] |= mask > 0
+    unframed_layouts = []
+    grouped = [
+        (order, group_id, list(group))
+        for order, (group_id, group) in enumerate(
+            groupby(candidates, key=lambda candidate: candidate["group"])
+        )
+    ]
+    # 气泡具有明确物理边界，先于无框区域占位写入 writing，输出仍按原阅读顺序回填。
+    grouped.sort(key=lambda item: (0 if item[2][0]["kind"] == "bubble" else 1, item[0]))
+    ordered_outputs = [[] for _ in grouped]
+    for order, group_id, group in grouped:
+        if repairing and group_id != target["group"]:
+            continue
+        for region, record, layout in _prepare_group(
+            original,
+            inference,
+            group,
+            selected,
+            root,
+            output,
+            page_id,
+            occupied,
+            nearby,
+            layout_occupied,
+            writing,
+            channel,
+        ):
+            ordered_outputs[order].append((region, record))
+            if layout is None:
+                continue
+            if region["kind"] == "unframed":
+                unframed_layouts.append((region, layout.copy()))  # 仅保留裁下的掩码。
+            else:
+                save(
+                    _layout_area_path(output, page_id, region["regionId"]),
+                    layout,
+                    parameters=_MASK_PNG_PARAMS,
+                )
+    for entries in ordered_outputs:
+        for region, record in entries:
+            page["regions"].append(region)
+            page_records.append(record)
+    # 气泡与文字核先保留归属，再按扫描顺序在无框区域凸包内补回行间空白。
+    for region, layout in unframed_layouts:
+        x, y, w, h = region["box"]
+        crop = np.s_[y : y + h, x : x + w]
+        claimed = writing[crop]
+        points = cv2.findNonZero(layout)
+        if points is not None and len(points) >= 3:
+            hull = np.zeros_like(layout)
+            cv2.fillConvexPoly(hull, cv2.convexHull(points), 255)
+            expand = hull > 0
+            layout[expand & ~claimed & (layout_occupied[crop] == 0)] = 255
+            claimed[expand] = True  # 本区仅占用凸包内空白，避免斜框外扩波及周边。
+        save(
+            _layout_area_path(output, page_id, region["regionId"]),
+            layout,
+            parameters=_MASK_PNG_PARAMS,
+        )
+    return page_records
 
 
 def prepare(args, channel):
-    """从扫描结果准备封包条目、消字补丁与排版掩码。"""
+    """从扫描结果准备封包条目、消字补丁与排版掩码，页间并行重叠 CPU 处理与修复推理。"""
     root, output = Path(args["root"]), Path(args["output"])
     pages = json.loads((root / "scan.json").read_text(encoding="utf-8"))
     by_page = {}
@@ -1059,119 +1417,57 @@ def prepare(args, channel):
         if region_id in selected:
             raise ValueError(f"Duplicate selected region: {region_id}")
         selected[region_id] = pick
-    records = []
-    target = args.get("repartition")
-    previous = Path(args["previous"]) if "previous" in args else None
-    previous_pages = (
-        {
-            page["pageId"]: {region["regionId"]: region for region in page["regions"]}
-            for page in json.loads(
-                (previous / "image.json").read_text(encoding="utf-8")
-            )["pages"]
-        }
-        if previous is not None and target is None
-        else {}
-    )
-    for page in pages:
-        page_id = page["pageId"]
-        selected = by_page.pop(page_id, {})
-        repairing = target is not None and target["pageId"] == page_id
-        if selected or repairing:
-            for correction in args.get("partitions", []):
-                if correction["pageId"] != page_id:
-                    continue
-                group_id = correction["group"]
-                old = _bubble_group(page, group_id)
-                corrected, new_picks = _repartition_group(root, page, old, correction)
-                start = page["candidates"].index(old[0])
-                page["candidates"][start : start + len(old)] = corrected
-                if repairing and group_id == target["group"]:
-                    selected = new_picks
-        candidates = page.pop("candidates")
-        if not selected.keys() <= {candidate["regionId"] for candidate in candidates}:
-            raise ValueError(f"Unknown selected region on {page_id}")
-        page["regions"] = []
-        if not selected:
-            continue
-        original, _ = load_source_image(
-            root / page["original"], orientation=page["orientation"]
-        )
-        inference = inference_image(original)
-        shape = original.shape[:2]
-        occupied, nearby = _build_text_ownership(shape, candidates)
-        writing = np.zeros(shape, bool)
-        previous_layout = (
-            (previous, previous_pages[page_id]) if previous_pages else None
-        )
-        if repairing:
-            for region in args["reserved"]:
-                x, y, w, h = region["box"]
-                mask = _read_packaged_area(previous, page_id, region)
-                writing[y : y + h, x : x + w] |= mask > 0
-        unframed_layouts = []
-        for group_id, group in groupby(
-            candidates, key=lambda candidate: candidate["group"]
-        ):
-            if repairing and group_id != target["group"]:
-                continue
-            group = list(group)
-            if previous_layout is not None and not any(
-                candidate["regionId"] in selected for candidate in group
-            ):
-                continue
-            for region, record, layout in _prepare_group(
-                original,
-                inference,
-                group,
-                selected,
-                root,
-                output,
-                page_id,
-                occupied,
-                nearby,
-                writing,
-                channel,
-                args.get("variants", True),
-                previous_layout,
-            ):
-                page["regions"].append(region)
-                records.append(record)
-                if layout is None:
-                    continue
-                if region["kind"] == "unframed":
-                    unframed_layouts.append(
-                        (region, layout.copy())
-                    )  # 仅保留裁下的掩码。
-                else:
-                    save(_layout_area_path(output, page_id, region["regionId"]), layout)
-        # 原文字与区域先保留归属，再按扫描顺序分配外框内的空白。
-        for region, layout in unframed_layouts:
-            x, y, w, h = region["box"]
-            crop = np.s_[y : y + h, x : x + w]
-            claimed = writing[crop]
-            layout[~claimed & (occupied[crop] == 0)] = 255
-            claimed[:] = True  # 本区取得框内所有空白，后续外框避让整框。
-            save(_layout_area_path(output, page_id, region["regionId"]), layout)
+    jobs = [(page, by_page.pop(page["pageId"], {})) for page in pages]
     if by_page:
         raise ValueError("Unknown selected image page")
-    return dict(pages=pages, records=records)
+    target = args.get("repartition")
+    previous = Path(args["previous"]) if "previous" in args else None
+    page_records = _run_pages(
+        jobs,
+        lambda job: _prepare_page(
+            job[0],
+            job[1],
+            root=root,
+            output=output,
+            args=args,
+            target=target,
+            previous=previous,
+            channel=channel,
+        ),
+        max_workers=_INFERENCE_PAGE_WORKERS,
+    )
+    records = [record for entries in page_records for record in entries]
+    return {"pages": pages, "records": records}
 
 
-PARTITION_RULES = dict(
-    max_candidates=6,
-    max_blocks=4,
-    min_area_ratio=0.12,
-    contour_epsilon=0.004,
-    minimum_depth=1.5,
-    depth_ratio=0.035,
-    max_valleys=8,
-    minimum_cut=2,
-    core_minimum=3,
-    maximum_cut_ratio=0.96,
-    text_coverage=0.9,
-    width_quantiles=(0.05, 0.95),
-    core_ratios=(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8),
-)
+PARTITION_RULES = {
+    "max_candidates": 6,
+    "max_blocks": 4,
+    "min_area_ratio": 0.12,
+    "contour_epsilon": 0.004,
+    "minimum_depth": 1.5,
+    "depth_ratio": 0.035,
+    "max_valleys": 8,
+    "minimum_cut": 2,
+    "core_minimum": 3,
+    "maximum_cut_ratio": 0.96,
+    "text_coverage": 0.9,
+    "width_quantiles": (0.05, 0.95),
+    "core_ratios": (0.2, 0.35, 0.5, 0.65, 0.8),
+    "text_gap_ratio": 1.5,  # 气泡内文字团间空白沟壑相对短边的倍数门槛。
+}
+
+
+def _major_components(mask):
+    """剥离面积低于单格下限的孤立毛刺，返回有效主体连通分量列表。"""
+    total = int(np.count_nonzero(mask))
+    if not total:
+        return []
+    count, labels, stats, _ = cv2.connectedComponentsWithStats(mask.astype(np.uint8))
+    threshold = total * PARTITION_RULES["min_area_ratio"]
+    return [
+        labels == index for index in range(1, count) if stats[index, 4] >= threshold
+    ]
 
 
 def partition_candidates(mask):
@@ -1304,27 +1600,92 @@ def _partition_groups(parts, supports, members):
     return groups if all(groups) else None
 
 
-def split_bubble(selection, members, direction):
+def _text_gap_candidates(part, supports, members, direction):
+    """仅沿阅读主轴寻找宽空白沟壑生成二分候选，覆盖无凹腰多段长气泡而不误劈列距/行距。"""
+    active = [
+        (support, member)
+        for support, member in zip(supports, members)
+        if np.any(part & support)
+    ]
+    if len(active) < 4:
+        return []
+    area = int(np.count_nonzero(part))
+    min_area = area * PARTITION_RULES["min_area_ratio"]
+    shorts = [min(box_metrics(member["coreBox"])[4:]) for _, member in active]
+    gap_min = max(8.0, float(np.median(shorts)) * PARTITION_RULES["text_gap_ratio"])
+    yy, xx = np.indices(part.shape)
+    # 竖排仅查上下段沟壑（axis=0），横排仅查左右段沟壑（axis=1），绝不沿列/行间距劈碎单泡。
+    axis = 0 if direction == "vertical-rl" else 1
+    intervals = []
+    for support, _ in active:
+        coords = np.nonzero(part & support)[axis]
+        if len(coords):
+            intervals.append((int(coords.min()), int(coords.max())))
+    if len(intervals) < 2:
+        return []
+    intervals.sort()
+    clusters = [[intervals[0][0], intervals[0][1], 1]]
+    for lo, hi in intervals[1:]:
+        if lo <= clusters[-1][1]:
+            clusters[-1][1] = max(clusters[-1][1], hi)
+            clusters[-1][2] += 1
+        else:
+            clusters.append([lo, hi, 1])
+    candidates = []
+    for index in range(len(clusters) - 1):
+        gap = clusters[index + 1][0] - clusters[index][1]
+        left_count = sum(c[2] for c in clusters[: index + 1])
+        right_count = sum(c[2] for c in clusters[index + 1 :])
+        if gap < gap_min or left_count < 2 or right_count < 2:
+            continue
+        mid = (clusters[index][1] + clusters[index + 1][0]) / 2.0
+        half = (yy < mid) if axis == 0 else (xx < mid)
+        a, b = part & half, part & ~half
+        if min(np.count_nonzero(a), np.count_nonzero(b)) < min_area:
+            continue
+        if any(cv2.connectedComponents(x.astype("uint8"))[0] != 2 for x in (a, b)):
+            continue
+        candidates.append(a)
+    return candidates
+
+
+def split_bubble(selection, origin, members, direction):
     """先确认格与文字归属，再按整格的空间关系确定阅读顺序。"""
     if len(members) < 2:
         return []
+    ox, oy = origin
     x, y, w, h = cv2.boundingRect(selection)
-    mask = selection[y : y + h, x : x + w] != 0
+    components = _major_components(selection[y : y + h, x : x + w] != 0)
+    if not components or len(components) > PARTITION_RULES["max_blocks"]:
+        return []
+    base_x, base_y = ox + x, oy + y
     supports = []
     for member in members:
-        support = np.zeros(mask.shape, np.uint8)
-        points = np.asarray(member["coreBox"], np.int32) - [x, y]
+        support = np.zeros((h, w), np.uint8)
+        points = np.asarray(member["coreBox"], np.int32) - [base_x, base_y]
         cv2.fillConvexPoly(support, points.astype(np.int32), 1)
         supports.append(support != 0)
 
-    choices = [[mask]]
+    choices = [
+        components
+    ]  # 入口已剥离孤立毛刺；若含多个独立主体则直接以其作为初始分格。
     seen = set()
     best, best_key = None, None
+    if len(components) >= 2:
+        groups = _partition_groups(components, supports, members)
+        if groups is None:
+            return []  # 独立主体存在空格或跨格歧义时放弃自动拆分。
+        best, best_key = (components, groups), (-len(components), 0.0)
     for parts in choices:
         if len(parts) >= PARTITION_RULES["max_blocks"]:
             continue
         for i, part in enumerate(parts):
-            for left in partition_candidates(part):
+            geo_cands = [(left, False) for left in partition_candidates(part)]
+            gap_cands = [
+                (left, True)
+                for left in _text_gap_candidates(part, supports, members, direction)
+            ]
+            for left, from_text_gap in (*geo_cands, *gap_cands):
                 proposed = [*parts[:i], left, part & ~left, *parts[i + 1 :]]
                 groups = _partition_groups(proposed, supports, members)
                 if groups is None:
@@ -1334,7 +1695,7 @@ def split_bubble(selection, members, direction):
                     for j, a in enumerate(proposed)
                     for b in proposed[j + 1 :]
                 )
-                if cut > PARTITION_RULES["maximum_cut_ratio"]:
+                if not from_text_gap and cut > PARTITION_RULES["maximum_cut_ratio"]:
                     continue
                 key = (-len(proposed), cut)
                 if best_key is None or key < best_key:
@@ -1376,9 +1737,8 @@ def split_bubble(selection, members, direction):
         return []
     output = []
     for index in np.argsort(order):
-        area = np.zeros_like(selection)
-        area[y : y + h, x : x + w] = parts[index].astype(np.uint8) * 255
-        output.append((area, groups[index]))
+        area = parts[index].astype(np.uint8) * 255
+        output.append(((base_x, base_y), area, groups[index]))
     return output
 
 
@@ -1410,9 +1770,10 @@ def _write_text_layout(root, job, maximum_bytes):
         output.append(
             dict(
                 target,
+                kind=region["kind"],
                 size=[w, h],
                 direction=region["direction"],
-                backgroundColor=region["backgroundColor"],
+                textColor=region["textColor"],
                 distance=_distance_field(crop),
             )
         )
@@ -1422,11 +1783,21 @@ def _write_text_layout(root, job, maximum_bytes):
     )
 
 
+def _run_pages(pages, task, *, max_workers=8):
+    """内层 OpenCV 保持单线程，多页时按页数与核数限幅并行并保序返回，避免线程超订。"""
+    if len(pages) <= 1:
+        return [task(page) for page in pages]
+    with ThreadPoolExecutor(
+        max_workers=min(len(pages), os.cpu_count() or 4, max_workers)
+    ) as pool:
+        return list(pool.map(task, pages))
+
+
 def text_layout(args, _channel):
-    """批内逐页准备绘字材料，宿主可按页消费。"""
+    """批内并行准备各页距离场与绘字材料，供宿主按批消费。"""
     root = Path(args["root"])
-    for job in args["pages"]:
-        _write_text_layout(root, job, args["maximumBytes"])
+    maximum_bytes = args["maximumBytes"]
+    _run_pages(args["pages"], lambda job: _write_text_layout(root, job, maximum_bytes))
 
 
 def _layer_destination(result, pixels, box):
@@ -1471,8 +1842,8 @@ def _apply_overlay(result, overlay, box):
     ).astype(np.uint8)
 
 
-def _compose_text(result, layers_path, root):
-    """先应用全部消字补丁，再叠字层，避免补丁盖住相邻译文。"""
+def _compose_text(result, layers_path, root, sheets):
+    """先应用全部消字补丁，再从图集切片叠字层，避免补丁盖住相邻译文。"""
     with open(layers_path, encoding="utf-8") as file:
         layers = json.load(file)
     for patch in layers["patches"]:
@@ -1483,25 +1854,489 @@ def _compose_text(result, layers_path, root):
         mask = read_binary_mask(root / patch["mask"], (h, w))
         _apply_patch(result, pixels, mask, patch["box"])
     for paint in layers["overlays"]:
-        raw = np.frombuffer(base64.b64decode(paint["png"], validate=True), np.uint8)
-        _apply_overlay(result, cv2.imdecode(raw, cv2.IMREAD_UNCHANGED), paint["box"])
+        sheet_path = paint["sheet"]
+        sheet = sheets.get(sheet_path)
+        if sheet is None:
+            sheet = cv2.imdecode(
+                np.fromfile(str(sheet_path), dtype=np.uint8), cv2.IMREAD_UNCHANGED
+            )
+            sheets[sheet_path] = sheet
+        rx, ry, rw, rh = paint["rect"]
+        # 拦截负坐标防回绕；通道数、尺寸与右/下越界由 _layer_destination 统一校验。
+        overlay = (
+            None
+            if sheet is None or min(rx, ry) < 0
+            else sheet[ry : ry + rh, rx : rx + rw]
+        )
+        _apply_overlay(result, overlay, paint["box"])
+
+
+def _matte_checker(image):
+    """将 4 通道透明图铺在棋盘格衬底上，供预览与定位参考图直观区分透明区域。"""
+    if image.shape[2] != 4:
+        return image
+    height, width = image.shape[:2]
+    rows, columns = np.ogrid[:height, :width]
+    checker = np.where(
+        (rows // QA_CHECKER_SIZE % 2) != (columns // QA_CHECKER_SIZE % 2),
+        np.uint16(204),
+        np.uint16(238),
+    )
+    return _matte(image, checker)
+
+
+def _draw_outlined_text(image, text, origin, font_scale, color):
+    """带黑底描边的标签文字，保证在亮暗底色上均清晰可读。"""
+    cv2.putText(image, text, origin, 0, font_scale, (0, 0, 0), 3, cv2.LINE_AA)
+    cv2.putText(image, text, origin, 0, font_scale, color, 1, cv2.LINE_AA)
+
+
+def _norm_box(box, width, height):
+    """将像素框 `[x, y, w, h]` 转换为 `0~1000` 归一化 `[x1, y1, x2, y2]`。"""
+    x, y, w, h = box
+    return [
+        round(x * INSPECT_NORM_SCALE / width),
+        round(y * INSPECT_NORM_SCALE / height),
+        round((x + w) * INSPECT_NORM_SCALE / width),
+        round((y + h) * INSPECT_NORM_SCALE / height),
+    ]
+
+
+def _rasterize_polygons(shape, polygons):
+    """将 `0~1000` 归一化多边形列表栅格化为整页二值掩码。"""
+    if not isinstance(polygons, list) or not polygons:
+        raise ValueError("Polygons must be a non-empty list")
+    height, width = shape
+    mask = np.zeros(shape, np.uint8)
+    for polygon in polygons:
+        if not isinstance(polygon, list) or len(polygon) < 3:
+            raise ValueError("Each polygon requires at least 3 vertices")
+        points = []
+        for vertex in polygon:
+            if not isinstance(vertex, list) or len(vertex) != 2:
+                raise ValueError("Each polygon vertex must be [x, y]")
+            nx, ny = float(vertex[0]), float(vertex[1])
+            if not (0 <= nx <= INSPECT_NORM_SCALE and 0 <= ny <= INSPECT_NORM_SCALE):
+                raise ValueError("Polygon coordinates must lie within [0, 1000]")
+            px = min(width - 1, max(0, round(nx * width / INSPECT_NORM_SCALE)))
+            py = min(height - 1, max(0, round(ny * height / INSPECT_NORM_SCALE)))
+            points.append([px, py])
+        cv2.fillPoly(mask, [np.asarray(points, np.int32)], 255)
+    if not np.any(mask):
+        raise ValueError("Polygons produced an empty mask")
+    return mask
+
+
+def _read_page_region_mask(root, page_id, region, shape, *, patch=False):
+    """将包内局部区域掩码还原到整页坐标系。"""
+    full = np.zeros(shape, np.uint8)
+    if patch:
+        info = region.get("patch")
+        if not info:
+            return full
+        x, y, w, h = info["box"]
+        full[y : y + h, x : x + w] = read_binary_mask(root / info["mask"], (h, w))
+    else:
+        x, y, w, h = region["box"]
+        full[y : y + h, x : x + w] = _read_packaged_area(root, page_id, region)
+    return full
+
+
+def _crop_mask_context(original, mask):
+    """围绕整页掩码按外环余量裁窗，并完成局部背景形态分析。"""
+    img_h, img_w = original.shape[:2]
+    x, y, w, h = cv2.boundingRect(mask)
+    pad = fill.CONTEXT_BORDER + EDIT_RING_RADIUS
+    left, top = max(0, x - pad), max(0, y - pad)
+    right, bottom = min(img_w, x + w + pad), min(img_h, y + h + pad)
+    crop_slice = np.s_[top:bottom, left:right]
+    image = original[crop_slice]
+    local_mask = mask[crop_slice]
+    ring = cv2.dilate(local_mask, fill.ellipse(EDIT_RING_RADIUS)) & (local_mask == 0)
+    mode, target, opaque_only = fill.analyze_background(
+        image, local_mask | ring, local_mask
+    )
+    return (x, y, w, h), (left, top), image, local_mask, ring, mode, target, opaque_only
+
+
+def _erase_region_mask(original, inference, erase_mask, erase_mode, channel):
+    """在原图上按整块消字掩码生成无接缝补丁，自动分流纯色填充、透明清零、轮廓填补与 LaMa。"""
+    if erase_mode not in ("auto", "contour"):
+        raise ValueError(f"Unsupported erase mode: {erase_mode}")
+    _, origin, image, local_mask, _, mode, target, opaque_only = _crop_mask_context(
+        original, erase_mask
+    )
+    effective_mask = local_mask
+    if opaque_only:
+        effective_mask = np.where(image[:, :, 3] == 255, local_mask, 0)
+        if not np.any(effective_mask):
+            raise ValueError("No opaque pixels available to erase")
+    if erase_mode == "contour" and mode != "transparent":
+        repaired = image.copy()
+        sampled = fill.sample_ring_color(
+            image, effective_mask, local_mask, target, opaque_only=opaque_only
+        )
+        repaired[effective_mask > 0] = sampled
+    elif mode == "complex":
+        repaired = _inpaint(image, inference, origin, effective_mask, target, channel)
+    else:
+        repaired = fill.render_fill(image, effective_mask, target)
+    return image, repaired, effective_mask, origin
+
+
+def _sample_manual_text_color(original, mask):
+    """为手工新建区域采样原文文字主色，复用既有背景分析与描边剥离逻辑。"""
+    (x, y, w, h), origin, image, local_mask, ring, mode, target, opaque_only = (
+        _crop_mask_context(original, mask)
+    )
+    rect_pts = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]
+    return fill.sample_text_color(
+        image,
+        local_mask | ring,
+        [{"box": rect_pts, "coreBox": rect_pts}],
+        origin,
+        local_mask,
+        mode=mode,
+        target=target,
+        opaque_only=opaque_only,
+    )
+
+
+def _apply_mask_edit(mask, poly_mask, mode, label, region_id):
+    """按 add / remove / replace 合并整页掩码，并禁止结果退化为空掩码。"""
+    if mode == "add":
+        updated = mask | poly_mask
+    elif mode == "remove":
+        updated = np.where(poly_mask > 0, 0, mask)
+    else:
+        updated = poly_mask.copy()
+    if not np.any(updated):
+        raise ValueError(f"{label} mask became empty for {region_id}")
+    return updated
+
+
+def _draw_scaled_contours(preview, mask, origin_xy, scale, color, thickness):
+    """将局部二值掩码轮廓按缩放比例叠画到预览图上。"""
+    offset = np.array([[origin_xy]])
+    contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    scaled = [
+        np.rint((contour + offset) * scale).astype(np.int32) for contour in contours
+    ]
+    cv2.drawContours(preview, scaled, -1, color, thickness, cv2.LINE_AA)
+
+
+def _next_region_id(regions):
+    """生成同页不冲突的 rNNNN 区域编号。"""
+    highest = 0
+    for region in regions:
+        matched = re.fullmatch(r"r(\d+)", region["regionId"])
+        if matched:
+            highest = max(highest, int(matched.group(1)))
+    return f"r{highest + 1:04d}"
+
+
+def _insert_page_record(records, page_order, page_id, record):
+    """按 image.json 页序插入新增条目，保持与包契约一致。"""
+    target_order = page_order[page_id]
+    insert_at = len(records)
+    for idx, existing in enumerate(records):
+        order = page_order[existing["pageId"]]
+        if order > target_order:
+            insert_at = idx
+            break
+    records.insert(insert_at, record)
+
+
+def inspect_page(args, _channel):
+    """输出带 0~1000 归一化刻度网格与区域掩码轮廓的整页定位参考图。"""
+    root = Path(args["root"])
+    book = json.loads((root / "image.json").read_text(encoding="utf-8"))
+    page = next((p for p in book["pages"] if p["pageId"] == args["pageId"]), None)
+    if page is None:
+        raise ValueError("Unknown image page")
+    by_id = {region["regionId"]: region for region in page["regions"]}
+    requested = args.get("regionIds")
+    if requested is not None:
+        target_ids = []
+        seen = set()
+        for rid in requested:
+            region = by_id.get(rid)
+            if region is None:
+                raise ValueError(f"Unknown region on page: {rid}")
+            for phys_id in region.get("parts", [rid]):
+                if phys_id not in seen:
+                    seen.add(phys_id)
+                    target_ids.append(phys_id)
+    else:
+        target_ids = [
+            region["regionId"] for region in page["regions"] if "parts" not in region
+        ]
+
+    original, _ = load_source_image(
+        root / page["original"], orientation=page["orientation"]
+    )
+    base = _matte_checker(original)
+    height, width = base.shape[:2]
+    max_edge = int(args.get("maxEdge") or INSPECT_PREVIEW_EDGE)
+    scale = min(1.0, max_edge / max(height, width))
+    preview = (
+        cv2.resize(
+            base,
+            (max(1, round(width * scale)), max(1, round(height * scale))),
+            interpolation=cv2.INTER_AREA,
+        )
+        if scale < 1
+        else base.copy()
+    )
+    ph, pw = preview.shape[:2]
+
+    # 叠加极淡的 0~1000 归一化坐标网格，兼顾暗亮底可读性且不遮挡原画细节。
+    minor_layer = preview.copy()
+    major_layer = preview.copy()
+    for step in range(INSPECT_GRID_MINOR, INSPECT_NORM_SCALE, INSPECT_GRID_MINOR):
+        gx = min(pw - 1, round(step * pw / INSPECT_NORM_SCALE))
+        gy = min(ph - 1, round(step * ph / INSPECT_NORM_SCALE))
+        if step % INSPECT_GRID_MAJOR == 0:
+            cv2.line(major_layer, (gx, 0), (gx, ph - 1), (180, 180, 40), 1)
+            cv2.line(major_layer, (0, gy), (pw - 1, gy), (180, 180, 40), 1)
+        else:
+            cv2.line(minor_layer, (gx, 0), (gx, ph - 1), (160, 160, 160), 1)
+            cv2.line(minor_layer, (0, gy), (pw - 1, gy), (160, 160, 160), 1)
+    preview = cv2.addWeighted(minor_layer, 0.22, preview, 0.78, 0)
+    preview = cv2.addWeighted(major_layer, 0.42, preview, 0.58, 0)
+    for step in range(INSPECT_GRID_MAJOR, INSPECT_NORM_SCALE, INSPECT_GRID_MAJOR):
+        gx = min(pw - 32, max(4, round(step * pw / INSPECT_NORM_SCALE) - 12))
+        gy = min(ph - 6, max(16, round(step * ph / INSPECT_NORM_SCALE) + 5))
+        _draw_outlined_text(preview, str(step), (gx, 16), 0.42, (255, 255, 160))
+        _draw_outlined_text(preview, str(step), (4, gy), 0.42, (255, 255, 160))
+
+    # 叠加排版掩码（绿）与消字掩码（洋红）轮廓，并返回归一化外接框供精确报点。
+    summary = []
+    for rid in target_ids:
+        region = by_id[rid]
+        x, y, _, _ = region["box"]
+        layout_mask = _read_packaged_area(root, page["pageId"], region)
+        _draw_scaled_contours(preview, layout_mask, (x, y), scale, (40, 200, 40), 2)
+        patch = region.get("patch")
+        if patch is not None:
+            px, py, pw_p, ph_p = patch["box"]
+            pmask = read_binary_mask(root / patch["mask"], (ph_p, pw_p))
+            _draw_scaled_contours(preview, pmask, (px, py), scale, (220, 50, 220), 1)
+        lx = min(pw - 48, max(4, round(x * scale)))
+        ly = min(ph - 6, max(18, round(y * scale) + 14))
+        _draw_outlined_text(preview, rid, (lx, ly), 0.48, (120, 255, 120))
+        summary.append(
+            {
+                "regionId": rid,
+                "kind": region["kind"],
+                "direction": region["direction"],
+                "hasPatch": patch is not None,
+                "boxNorm": _norm_box(region["box"], width, height),
+            }
+        )
+    return {
+        "preview": save(Path(args["output"]), preview),
+        "width": width,
+        "height": height,
+        "regions": summary,
+    }
+
+
+def edit_regions(args, channel):
+    """在暂存包目录中原地执行多边形掩码增删替换、按需补消字与漏检区域新建。"""
+    root = Path(args["root"])
+    edits = args["edits"]
+    if not isinstance(edits, list) or not edits:
+        raise ValueError("Expected a non-empty list of region edits")
+    book = json.loads((root / "image.json").read_text(encoding="utf-8"))
+    records = json.loads((root / "items.json").read_text(encoding="utf-8"))
+    pages_by_id = {page["pageId"]: page for page in book["pages"]}
+    page_order = {page["pageId"]: idx for idx, page in enumerate(book["pages"])}
+
+    # 按页分组，同页共享一次原图解码与推理图准备。
+    edits_by_page = {}
+    for edit in edits:
+        page_id = edit.get("pageId")
+        if page_id not in pages_by_id:
+            raise ValueError(f"Unknown image page: {page_id}")
+        edits_by_page.setdefault(page_id, []).append(edit)
+
+    created_ids = []
+    updated_ids = []
+    for page_id, page_edits in edits_by_page.items():
+        page = pages_by_id[page_id]
+        original, _ = load_source_image(
+            root / page["original"], orientation=page["orientation"]
+        )
+        inference = inference_image(original)
+        shape = original.shape[:2]
+        by_id = {region["regionId"]: region for region in page["regions"]}
+        # 记录每个物理子格所属的整泡，改子格尺寸时同步更新整泡并集框。
+        whole_of = {}
+        for region in page["regions"]:
+            for part_id in region.get("parts", []):
+                whole_of[part_id] = region
+
+        for edit in page_edits:
+            if "create" in edit:
+                spec = edit["create"]
+                kind = spec.get("kind")
+                direction = spec.get("direction")
+                message = spec.get("message")
+                if kind not in ("bubble", "unframed"):
+                    raise ValueError(f"Invalid region kind: {kind}")
+                if direction not in ("horizontal-tb", "vertical-rl"):
+                    raise ValueError(f"Invalid region direction: {direction}")
+                if not isinstance(message, str) or not message.strip():
+                    raise ValueError("Created region requires non-empty message")
+                mask = _rasterize_polygons(shape, spec.get("polygons"))
+                rid = _next_region_id(page["regions"])
+                x, y, w, h = cv2.boundingRect(mask)
+                save(
+                    _layout_area_path(root, page_id, rid),
+                    mask[y : y + h, x : x + w],
+                    parameters=_MASK_PNG_PARAMS,
+                )
+                erase_mode = spec.get("erase", "auto")
+                crop_orig, repaired, eff_mask, origin = _erase_region_mask(
+                    original, inference, mask, erase_mode, channel
+                )
+                patch = _save_patch(
+                    root,
+                    page_id,
+                    rid,
+                    crop_orig,
+                    repaired,
+                    eff_mask,
+                    origin,
+                    omit_unchanged=False,
+                )
+                text_color = spec.get("textColor")
+                if text_color is None:
+                    text_color = _sample_manual_text_color(original, mask)
+                region = {
+                    "regionId": rid,
+                    "kind": kind,
+                    "direction": direction,
+                    "textColor": text_color,
+                    "box": [x, y, w, h],
+                    "patch": patch,
+                }
+                page["regions"].append(region)
+                by_id[rid] = region
+                _insert_page_record(
+                    records,
+                    page_order,
+                    page_id,
+                    {"pageId": page_id, "regionId": rid, "message": message},
+                )
+                created_ids.append({"pageId": page_id, "regionId": rid})
+                continue
+
+            rid = edit.get("regionId")
+            region = by_id.get(rid)
+            if region is None:
+                raise ValueError(f"Unknown region {rid} on page {page_id}")
+            mode = edit.get("mode")
+            polygons = edit.get("polygons")
+            target = edit.get("target", "both")
+            erase_mode = edit.get("erase")
+            if mode is None and erase_mode is None:
+                raise ValueError(f"Region edit requires mode or erase: {rid}")
+            if (mode is None) != (polygons is None):
+                raise ValueError(
+                    f"Region edit mode and polygons must be provided together: {rid}"
+                )
+            if mode is not None and mode not in ("add", "remove", "replace"):
+                raise ValueError(f"Unsupported mask edit mode: {mode}")
+            if target not in ("both", "erase", "layout"):
+                raise ValueError(f"Unsupported mask edit target: {target}")
+
+            # 整泡仅允许展开重做消字；掩码几何编辑必须定位到具体物理子格。
+            if "parts" in region:
+                if mode is not None:
+                    raise ValueError(
+                        f"Cannot edit mask on whole bubble {rid}; specify a physical part from inspectPage"
+                    )
+                targets = [by_id[part_id] for part_id in region["parts"]]
+            else:
+                targets = [region]
+
+            poly_mask = (
+                _rasterize_polygons(shape, polygons) if mode is not None else None
+            )
+            for item in targets:
+                item_id = item["regionId"]
+                layout_mask = _read_page_region_mask(
+                    root, page_id, item, shape, patch=False
+                )
+                erase_mask = _read_page_region_mask(
+                    root, page_id, item, shape, patch=True
+                )
+                if not np.any(erase_mask):
+                    erase_mask = layout_mask.copy()
+
+                touched_layout = poly_mask is not None and target in ("layout", "both")
+                touched_erase = poly_mask is not None and target in ("erase", "both")
+                if touched_layout:
+                    layout_mask = _apply_mask_edit(
+                        layout_mask, poly_mask, mode, "Layout", item_id
+                    )
+                    lx, ly, lw, lh = cv2.boundingRect(layout_mask)
+                    item["box"] = [lx, ly, lw, lh]
+                    save(
+                        _layout_area_path(root, page_id, item_id),
+                        layout_mask[ly : ly + lh, lx : lx + lw],
+                        parameters=_MASK_PNG_PARAMS,
+                    )
+                    parent = whole_of.get(item_id)
+                    if parent is not None:
+                        parent["box"] = _box_union(
+                            [by_id[p]["box"] for p in parent["parts"]]
+                        )
+
+                if touched_erase:
+                    erase_mask = _apply_mask_edit(
+                        erase_mask, poly_mask, mode, "Erase", item_id
+                    )
+
+                if touched_erase or erase_mode is not None:
+                    crop_orig, repaired, eff_mask, origin = _erase_region_mask(
+                        original,
+                        inference,
+                        erase_mask,
+                        erase_mode or "auto",
+                        channel,
+                    )
+                    item["patch"] = _save_patch(
+                        root,
+                        page_id,
+                        item_id,
+                        crop_orig,
+                        repaired,
+                        eff_mask,
+                        origin,
+                        omit_unchanged=False,
+                    )
+                updated_ids.append({"pageId": page_id, "regionId": item_id})
+
+    (root / "image.json").write_text(
+        json.dumps(book, ensure_ascii=False), encoding="utf-8"
+    )
+    (root / "items.json").write_text(
+        json.dumps(records, ensure_ascii=False), encoding="utf-8"
+    )
+    return {"created": created_ids, "updated": updated_ids}
 
 
 def _qa_preview(original, translated, qa):
     """等比例并排原图与译图，仅在译图标记异常区域。"""
     height, width = original.shape[:2]
     unchanged = translated is original
-    if original.shape[2] == 4 or translated.shape[2] == 4:
-        rows, columns = np.ogrid[:height, :width]
-        checker = np.where(
-            (rows // QA_CHECKER_SIZE % 2) != (columns // QA_CHECKER_SIZE % 2),
-            np.uint16(204),
-            np.uint16(238),
-        )
-        if original.shape[2] == 4:
-            original = _matte(original, checker)
-        if not unchanged and translated.shape[2] == 4:
-            translated = _matte(translated, checker)
+    if original.shape[2] == 4:
+        original = _matte_checker(original)
+    if not unchanged and translated.shape[2] == 4:
+        translated = _matte_checker(translated)
     scale = min(1, qa["maxEdge"] / max(2 * width, height))
     size = (max(1, int(width * scale)), max(1, int(height * scale)))
     if scale < 1:
@@ -1563,67 +2398,102 @@ def _save_output_image(file, image):
     rendered.save(output, format=format, **options)  # 整册由调用方从暂存目录原子发布。
 
 
-def _write_text_output(root, job):
-    """单页一次合成，同时写出译图、双语双拼图与 QA 对照图；无改动且同格式页直接拷贝原字节。"""
-    source, output = Path(job["original"]), Path(job["output"])
+def _write_text_output(root, job, sheets):
+    """单页一次合成，按需写出译图、双语双拼图或 QA 对照图；无改动且同格式页直接拷贝原字节。"""
+    source = Path(job["original"])
+    output = Path(job["output"]) if job.get("output") else None
     # 包内坐标以扫描记录的方向为准，既有清单与补丁可按原坐标绘制。
     original, _ = load_source_image(source, orientation=job["orientation"])
     if original.shape[:2] != (job["height"], job["width"]):
         raise ValueError(f"Image dimensions do not match the package: {source}")
     layers = job.get("layers")
-    bilingual, qa = job["bilingual"], job["qa"]
+    bilingual, qa = job.get("bilingual"), job.get("qa")
     translated = original
     if layers is not None:
         translated = original.copy()
-        _compose_text(translated, layers, root)
+        _compose_text(translated, layers, root, sheets)
     # 双语双拼图直接使用内存中的像素，避免二次压缩。
-    _save_output_image(bilingual, np.concatenate((original, translated), axis=1))
-    if (
-        layers is None
-        and SOURCE_FORMATS[source.suffix.lower()]
-        == SOURCE_FORMATS[output.suffix.lower()]
-    ):
-        output.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(source, output)  # 原样交付，包含原始 EXIF、调色板等元数据。
-    else:
-        _save_output_image(output, translated)
-        if output.suffix.lower() not in (".png", ".bmp"):
-            translated, _ = load_source_image(output)
-    save(
-        qa["path"],
-        _qa_preview(original, translated, qa),
-        ".webp",
-        [cv2.IMWRITE_WEBP_QUALITY, QA_WEBP_QUALITY],
-    )
+    if bilingual is not None:
+        _save_output_image(bilingual, np.concatenate((original, translated), axis=1))
+    if output is not None:
+        if (
+            layers is None
+            and SOURCE_FORMATS[source.suffix.lower()]
+            == SOURCE_FORMATS[output.suffix.lower()]
+        ):
+            output.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, output)  # 原样交付，包含原始 EXIF、调色板等元数据。
+        else:
+            _save_output_image(output, translated)
+            if qa is not None and output.suffix.lower() not in (".png", ".bmp"):
+                translated, _ = load_source_image(output)
+    if qa is not None:
+        save(
+            qa["path"],
+            _qa_preview(original, translated, qa),
+            ".webp",
+            [cv2.IMWRITE_WEBP_QUALITY, QA_WEBP_QUALITY],
+        )
+
+
+def _preload_sheets(pages):
+    """在主线程预解码本批全部图集 PNG，供多线程只读共享避免字典竞争。"""
+    sheets = {}
+    for job in pages:
+        layers_path = job.get("layers")
+        if not layers_path:
+            continue
+        with open(layers_path, encoding="utf-8") as file:
+            layers = json.load(file)
+        for paint in layers["overlays"]:
+            sheet_path = paint["sheet"]
+            if sheet_path not in sheets:
+                sheets[sheet_path] = cv2.imdecode(
+                    np.fromfile(str(sheet_path), dtype=np.uint8), cv2.IMREAD_UNCHANGED
+                )
+    return sheets
 
 
 def text_output(args, _channel):
-    """批内逐页合成，使峰值解码内存由单页决定。"""
+    """批内页面级并行合成并复用预解码只读图集缓存。"""
     root = Path(args["root"])
-    for job in args["pages"]:
-        _write_text_output(root, job)
+    pages = args["pages"]
+    sheets = _preload_sheets(pages)
+    _run_pages(pages, lambda job: _write_text_output(root, job, sheets))
 
 
 COMMANDS = {
     "scan": scan,
     "inspect_bubble_group": inspect_bubble_group,
+    "inspect_page": inspect_page,
     "prepare": prepare,
+    "edit_regions": edit_regions,
     "text_layout": text_layout,
     "text_output": text_output,
 }
 
 if __name__ == "__main__":
     channel = Channel()
-    reader = None
+    reader = threading.Thread(target=channel.listen)
+    reader.start()
     try:
-        header, payload = channel.read()
-        args = json.loads(payload)
-        reader = threading.Thread(target=channel.listen)
-        reader.start()
-        result = COMMANDS[header["command"]](args, channel)
-        channel.write({"result": True}, json.dumps(result, ensure_ascii=False).encode())
+        while (item := channel.next_command()) is not None:
+            header, payload = item
+            try:
+                args = json.loads(payload)
+                result = COMMANDS[header["command"]](args, channel)
+                channel.write(
+                    {"result": True},
+                    json.dumps(result, ensure_ascii=False).encode(),
+                )
+            except Exception as error:  # noqa: BLE001 单条命令异常回传后继续等待下条命令或 EOF。
+                traceback.print_exc(file=sys.stderr)
+                channel.write({"error": str(error)})
         reader.join()
-    except BaseException as error:
+    except Exception as error:
         traceback.print_exc(file=sys.stderr)
-        channel.write({"error": str(error)})
-        sys.exit(1)
+        try:
+            channel.write({"error": str(error)})
+        except OSError:  # 管道已断开时无需二次报错。
+            pass
+        raise SystemExit(1) from error

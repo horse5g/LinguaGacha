@@ -205,4 +205,51 @@ export const pt_br_agent_page = {
     never_remind: "Não lembrar novamente",
     open_github: "Ir para o GitHub",
   },
+  mascot: {
+    celebrate: {
+      a: "Missão cumprida!",
+      b: "Tudo pronto, Aibō~",
+      c: "Humpf, moleza!",
+      d: "Pode sempre contar comigo!",
+    },
+    happy: {
+      a: "Hmm… mais um carinho tudo bem",
+      b: "Que foi, Aibō~",
+      c: "Hehe~",
+    },
+    pout: {
+      a: "Ei, para de me cutucar!",
+      b: "N-não estou corando!",
+      c: "Cutuca de novo que eu fico de mal!",
+    },
+    bump: {
+      a: "Aia~",
+      b: "Opa, quase bati a cabeça!",
+      c: "Me joga mais devagar, Aibō~",
+    },
+    dizzy: {
+      a: "Ufa… tudo está girando…",
+      b: "Aibō, isso foi alto demais!",
+    },
+    working: {
+      a: "Hmm… deixa eu pensar no melhor jeito~",
+      b: "Estou cuidando disso direitinho, só um instante~",
+      c: "Sem pressa, Aibō, deixa comigo~",
+    },
+    batch_working: {
+      a: "Traduzindo a todo vapor!",
+      b: "Um por um, avançando firme~",
+      c: "Humpf, um lote desses é moleza!",
+    },
+    tips: {
+      search_model: {
+        a: "💡 Configure um modelo de busca para eu pesquisar online e ajudar ainda mais~",
+        b: "💡 Se me der um modelo de busca, vou acertar nomes e referências com muito mais precisão!",
+      },
+      media_model: {
+        a: "💡 Defina o Gemini ou similar como modelo de mídia para resultados ainda melhores em áudio e vídeo~",
+        b: "💡 Se definir o modelo de mídia como Gemini, vou reconhecer áudio e vídeo com muito mais precisão!",
+      },
+    },
+  },
 } as const;

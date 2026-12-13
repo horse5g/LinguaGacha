@@ -1,10 +1,11 @@
-import { DEFAULT_SEARCH_PROVIDER_ID, is_search_provider_id, type SearchProviderId } from "./search";
+import { is_search_provider_id, type SearchProviderId } from "./search";
 import { resolve_app_locale } from "./app-language";
 import {
   is_json_record,
   read_json_integer,
   read_json_number,
   read_json_record,
+  read_json_string,
   type JsonRecord,
 } from "./json";
 import { normalize_model_agent_config, type ModelAgentConfig } from "./model-agent";
@@ -61,10 +62,10 @@ export type ModelSelectionTarget = (typeof MODEL_SELECTION_TARGETS)[number];
 export const AGENT_MODEL_USAGES = ["agent", "batch_translation", "media"] as const; // 批量工具允许解析的用户配置用途
 export type AgentModelUsage = (typeof AGENT_MODEL_USAGES)[number];
 
-/** LLM 功能用途可跟随主控；搜索用途始终指向独立供应商。 */
+/** LLM 功能用途可跟随主控；搜索用途指向独立搜索供应商，null 表示未设置。 */
 export type ModelSelection = {
   agent: string;
-  agent_search: SearchProviderId;
+  agent_search: SearchProviderId | null;
   agent_media: string | null;
   agent_batch_translation: string | null;
 };
@@ -311,12 +312,13 @@ export function normalize_model_config(
 ): ModelConfig {
   const record = read_json_record(payload);
   const connection = read_model_connection(record, rule);
-  const id = String(record["id"] ?? fallback_id);
-  const provider_id = String(
-    record["provider_id"] ?? (rule?.group === "llm_preset" ? rule.provider_id : id),
+  const id = read_json_string(record["id"], fallback_id);
+  const provider_id = read_json_string(
+    record["provider_id"],
+    rule?.group === "llm_preset" ? rule.provider_id : id,
   );
-  const raw_name = String(record["name"] ?? "");
-  const provider_name = String(record["provider_name"] ?? raw_name);
+  const raw_name = read_json_string(record["name"]);
+  const provider_name = read_json_string(record["provider_name"], raw_name);
   return {
     id,
     provider_id,
@@ -415,11 +417,24 @@ export function normalize_model_selection(value: unknown): ModelSelection {
     agent_batch_translation:
       read_model_selection_id(record["agent_batch_translation"]) ||
       (legacy_translation === agent ? null : legacy_translation),
-    agent_search: is_search_provider_id(record["agent_search"])
-      ? record["agent_search"]
-      : DEFAULT_SEARCH_PROVIDER_ID,
+    agent_search: is_search_provider_id(record["agent_search"]) ? record["agent_search"] : null,
     agent_media: read_model_selection_id(record["agent_media"]) || null,
   };
+}
+
+/** 保留可用等级。原等级失效时优先向下降档，再选最低可用思考等级，避免自动关闭思考。 */
+export function adjust_model_thinking_level(
+  current_level: ModelThinkingLevel,
+  available_levels: readonly ModelThinkingLevel[],
+): ModelThinkingLevel {
+  if (available_levels.includes(current_level)) return current_level;
+  const requested_index = MODEL_THINKING_LEVELS.indexOf(current_level);
+  for (let index = requested_index - 1; index > 0; index -= 1) {
+    const candidate = MODEL_THINKING_LEVELS[index];
+    if (candidate !== undefined && candidate !== "OFF" && available_levels.includes(candidate))
+      return candidate;
+  }
+  return available_levels.find((level) => level !== "DEFAULT" && level !== "OFF") ?? "DEFAULT";
 }
 
 /** 校验共享思考等级，具体模型支持范围由能力解析决定。 */

@@ -1,9 +1,9 @@
 import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog";
-import { type JSX, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { type JSX, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { useI18n } from "@frontend/app/locale/locale-context";
-import { cn } from "@frontend/shadcn/classnames";
-import { Spinner } from "@frontend/shadcn/spinner";
+import { cn } from "@frontend/widgets/classnames";
+import { Spinner } from "@frontend/widgets/spinner";
 import { AppButton } from "@frontend/widgets/app-button";
 import {
   get_shortcut_aria_keys,
@@ -16,27 +16,37 @@ const CONFIRM_DELAY_SECONDS = 3;
 
 /** 弹窗打开时倒数主操作的剩余秒数，归零即可执行。 */
 function useConfirmDelay(open: boolean, delayed: boolean): number {
-  const [remaining_seconds, set_remaining_seconds] = useState(0); // 当前弹窗的瞬时倒计时，不进入业务状态
-  useLayoutEffect(() => {
-    if (!open || !delayed) {
-      set_remaining_seconds(0);
-      return;
-    }
+  const active = open && delayed;
+  // 当前弹窗的瞬时倒计时，不进入业务状态。
+  const [countdown, set_countdown] = useState<{ active: boolean; remaining: number }>({
+    active,
+    remaining: active ? CONFIRM_DELAY_SECONDS : 0,
+  });
 
-    set_remaining_seconds(CONFIRM_DELAY_SECONDS); // 绘制前锁定主操作，避免打开瞬间暴露提交状态
+  let remaining_seconds = countdown.remaining;
+  if (countdown.active !== active) {
+    // 渲染期随开关状态重置倒计时，避免打开瞬间暴露可提交状态。
+    remaining_seconds = active ? CONFIRM_DELAY_SECONDS : 0;
+    set_countdown({ active, remaining: remaining_seconds });
+  }
+
+  useEffect(() => {
+    if (!active) return;
+
     const timer_id = window.setInterval(() => {
-      set_remaining_seconds((previous_seconds) => {
-        if (previous_seconds <= 1) {
+      set_countdown((previous) => {
+        if (previous.remaining <= 1) {
           window.clearInterval(timer_id);
-          return 0;
+          return { active: previous.active, remaining: 0 };
         }
-        return previous_seconds - 1;
+        return { active: previous.active, remaining: previous.remaining - 1 };
       });
     }, 1_000);
 
     return () => window.clearInterval(timer_id);
-  }, [delayed, open]);
-  return open ? remaining_seconds : 0;
+  }, [active]);
+
+  return remaining_seconds;
 }
 
 type AppDialogAction = {
@@ -67,15 +77,13 @@ type AppConfirmDialogProps = Omit<
   confirmDisabled?: boolean; // 弹窗打开期间仍受业务运行占用约束。
 };
 
-type AppActionDialogProps = Omit<AppDialogBaseProps, "onClose"> & {
+type AppActionDialogProps = AppDialogBaseProps & {
   contentClassName?: string;
   primaryAction: AppDialogAction;
   secondaryAction?: AppDialogAction | undefined;
   confirmDelay?: boolean; // 危险动作在开放确认前启用统一倒计时
-} & (
-    | { dismissible?: true; onClose: () => void }
-    | { dismissible: false; onClose?: undefined } // 强提醒弹窗禁止通过取消、Escape 或遮罩跳过确认
-  );
+  onOpenChangeComplete?: ((open: boolean) => void) | undefined; // 等待弹窗完成退场卸载后再执行后续窗口操作
+};
 
 /** 固定承载取消/确认语义，危险动作沿用 `useConfirmDelay` 的统一倒计时。 */
 export function AppConfirmDialog(props: AppConfirmDialogProps): JSX.Element {
@@ -100,7 +108,6 @@ export function AppConfirmDialog(props: AppConfirmDialogProps): JSX.Element {
 export function AppActionDialog(props: AppActionDialogProps): JSX.Element {
   const { t } = useI18n();
   const submitting = props.submitting ?? false;
-  const dismissible = props.dismissible ?? true;
   const submitting_icon = props.submittingIcon ?? true;
   const has_description = props.description != null;
   const submitting_action = submitting ? (props.submittingAction ?? "primary") : null;
@@ -117,12 +124,13 @@ export function AppActionDialog(props: AppActionDialogProps): JSX.Element {
     <AlertDialogPrimitive.Root
       data-slot="alert-dialog"
       open={props.open}
+      onOpenChangeComplete={props.onOpenChangeComplete}
       onOpenChange={(next_open, details) => {
         if (!next_open) {
-          if (submitting || !dismissible) details.cancel();
+          if (submitting) details.cancel();
           else if (!close_handled_ref.current) {
             close_handled_ref.current = true; // 只有已受理的关闭才去重，提交期间被拦截的 Escape 不占用标记
-            props.onClose?.();
+            props.onClose();
           }
         }
       }}
@@ -177,22 +185,20 @@ export function AppActionDialog(props: AppActionDialogProps): JSX.Element {
             data-slot="alert-dialog-footer"
             className="-mx-4 -mb-4 flex shrink-0 flex-col-reverse gap-2 rounded-b-xl border-t bg-muted/50 p-4 sm:flex-row sm:flex-wrap sm:justify-end"
           >
-            {dismissible ? (
-              <AppButton
-                variant="outline"
-                size="sm"
-                data-slot="alert-dialog-cancel"
-                disabled={submitting}
-                aria-keyshortcuts={get_shortcut_aria_keys("cancel")}
-                onClick={(event) => {
-                  event.preventDefault();
-                  props.onClose?.();
-                }}
-              >
-                {t("app.action.cancel")}
-                <ShortcutKbd action="cancel" />
-              </AppButton>
-            ) : null}
+            <AppButton
+              variant="outline"
+              size="sm"
+              data-slot="alert-dialog-cancel"
+              disabled={submitting}
+              aria-keyshortcuts={get_shortcut_aria_keys("cancel")}
+              onClick={(event) => {
+                event.preventDefault();
+                props.onClose();
+              }}
+            >
+              {t("app.action.cancel")}
+              <ShortcutKbd action="cancel" />
+            </AppButton>
             {props.secondaryAction === undefined ? null : (
               <AppButton
                 variant="outline"

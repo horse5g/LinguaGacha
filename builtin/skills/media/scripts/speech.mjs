@@ -1,25 +1,21 @@
-/** 语音识别结果的整理：CTC 解码、token 时间与句级条目。前处理在 `helper.py`，推理在 Worker。 */
+/** 语音识别结果的整理：人声区间合并、token 时间换算与句级条目。 */
 
-/** 工程原文语言到 SenseVoice 语言的映射。有音轨的素材只支持这些语言，对白全部来自本地识别。 */
+/** 工程原文语言到 Cohere Transcribe 2.0 Nano 语言的映射。有音轨的素材只支持这些语言。 */
 export const ASR_LANGUAGES = Object.freeze({
   ZH: "zh",
   EN: "en",
   JA: "ja",
   KO: "ko",
+  AR: "ar",
+  DE: "de",
+  FR: "fr",
+  PL: "pl",
+  ES: "es",
+  IT: "it",
+  PT: "pt",
+  VI: "vi",
   ALL: "auto",
 });
-/** SenseVoice 导出的语言控制编号（官方 `export_meta.py`）。 */
-export const ASR_LANGUAGE_IDS = Object.freeze({
-  auto: 0,
-  zh: 3,
-  en: 4,
-  ja: 11,
-  ko: 12,
-});
-export const ASR_TEXT_NORM = 14; // 输出带标点与逆文本规范化（withitn）。
-const ASR_CONTROL_TOKENS = 4; // 输出前四个位置是语言、情感、事件与规范化标记。
-const ASR_FRAME_SECONDS = 0.06; // 10 ms 帧移 × LFR 6 帧。
-const ASR_BLANK = 0;
 
 const SAMPLE_RATE = 16000;
 const PUNCTUATION = /[\s\p{P}]/gu; // 只含标点的识别结果没有台词。
@@ -32,7 +28,7 @@ const TAIL_SECONDS = 0.6; // token 只有起点，句尾最多延到末 token �
 const DENSE = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}]/u; // 按字计长的文字。
 const UNSPACED = "\\p{sc=Han}\\p{sc=Hiragana}\\p{sc=Katakana}ー"; // 词间不用空格的文字，任意字间可切。
 const UNSPACED_START = new RegExp(`^[${UNSPACED}]`, "u");
-// SenseVoice 会在日文词间插入空格，至少一侧是这类文字时去掉。
+// 去除中日文字符间或字符与数字间的多余空格。
 const UNSPACED_GAP = new RegExp(
   `(?<=[${UNSPACED}、。，！？「」])\\s+(?=[${UNSPACED}\\d])|(?<=[${UNSPACED}\\d])\\s+(?=[${UNSPACED}])`,
   "gu",
@@ -42,41 +38,6 @@ const CLAUSE_END = /[,，、;；:：]$/u;
 const CLAUSE_PREFERENCE = 0.25; // 逗号边界相对均分目标的偏好权重。
 
 const round = (value) => Number(value.toFixed(2)); // 区间时间统一保留两位小数。
-
-/**
- * CTC 贪心解码：逐帧取最大类，合并相邻重复并去掉 blank，再去掉四个控制 token。
- * 时间是 token 首帧相对控制位之后的秒数。`▁` 是词首标记，换成空格供拆句判断词边界。
- */
-export function ctc_decode(logits, classes, length, vocabulary) {
-  const ids = [],
-    frames = [];
-  let previous = -1;
-  for (let frame = 0; frame < length; frame++) {
-    let best = 0;
-    const base = frame * classes;
-    if (!Number.isFinite(logits[base])) throw new Error("Model output is not finite.");
-    for (let k = 1; k < classes; k++) {
-      const value = logits[base + k];
-      if (!Number.isFinite(value)) throw new Error("Model output is not finite.");
-      if (value > logits[base + best]) best = k;
-    }
-    if (best !== ASR_BLANK && best !== previous) {
-      ids.push(best);
-      frames.push(frame);
-    }
-    previous = best;
-  }
-  return {
-    tokens: ids.slice(ASR_CONTROL_TOKENS).map((id) => {
-      const token = vocabulary[id];
-      if (token === undefined) throw new Error(`Unknown token id: ${id}`);
-      return token.replaceAll("▁", " ");
-    }),
-    timestamps: frames
-      .slice(ASR_CONTROL_TOKENS)
-      .map((frame) => ASR_FRAME_SECONDS * (frame - ASR_CONTROL_TOKENS)),
-  };
-}
 
 /** 排序并合并相接或重叠的区间。 */
 export function union(spans) {
@@ -90,18 +51,23 @@ export function union(spans) {
 }
 
 /** 人声采样区间与识别窗口转为整片秒数的 `speech` 与 `asr`。模型按最长语音拆开的相接区间不是停顿。 */
-export function speech_result(spans, windows) {
+export function speech_result(spans, windows, duration) {
+  const cap = (value) => (duration === undefined ? value : Math.min(value, duration)); // 限制在媒体时长内。
+  const speech = [];
+  for (const [start, end] of union(spans)) {
+    const s = cap(round(start / SAMPLE_RATE));
+    const e = cap(round(end / SAMPLE_RATE));
+    if (s < e) speech.push([s, e]);
+  }
   return {
-    speech: union(spans).map(([start, end]) => [
-      round(start / SAMPLE_RATE),
-      round(end / SAMPLE_RATE),
-    ]),
+    speech,
     asr: windows.flatMap((window) =>
       sentences(
         window.from / SAMPLE_RATE,
         window.end / SAMPLE_RATE,
         window.tokens,
         window.timestamps,
+        duration,
       ),
     ),
   };
@@ -115,7 +81,7 @@ const tidy = (text) => text.trim().replace(UNSPACED_GAP, "");
  * 标点 token 的时间常落在窗口末尾，句子边界只参考文字 token。
  * `tokens` 只保留文字 token 的 `[原文, 起点]`，供按硬字幕拆句、合句时取切点。
  */
-export function sentences(from, end, tokens, timestamps) {
+export function sentences(from, end, tokens, timestamps, duration) {
   const limit = DENSE.test(tokens.join("")) ? DENSE_CHARS : SPACED_CHARS;
   const at = (k) => (k < tokens.length ? from + timestamps[k] : end); // token 起点，越界为窗口终点。
   const word = (k) => tokens[k].replace(PUNCTUATION, "") !== ""; // 排除标点与空白 token。
@@ -182,14 +148,26 @@ export function sentences(from, end, tokens, timestamps) {
   return cues.flatMap(([i, j]) => {
     const message = text(i, j);
     if (!message.replace(PUNCTUATION, "")) return [];
-    const start = round(begin(i, j));
+    const cue_start = round(begin(i, j));
     const words = [];
-    for (let k = i; k < j; k++) if (word(k)) words.push([tokens[k], round(at(k))]);
-    // 相邻 token 起点可能相同，取整后仍须保持合法区间。
+    let max_word = cue_start; // 句内最晚词元起点，用于保证句尾不早于末词。
+    for (let k = i; k < j; k++) {
+      if (!word(k)) continue;
+      const time = Math.max(cue_start, round(at(k)));
+      words.push([tokens[k], time]);
+      if (time > max_word) max_word = time;
+    }
+    // 独立取整可能让末词或句尾越过边界，统一对齐并限制在媒体时长内。
+    let cue_end = Math.max(round(close(i, j)), round(cue_start + 0.01), max_word);
+    if (duration !== undefined) {
+      cue_end = Math.min(cue_end, duration);
+      if (cue_start >= cue_end) return [];
+      for (const entry of words) if (entry[1] > cue_end) entry[1] = cue_end;
+    }
     return [
       {
-        start,
-        end: Math.max(round(close(i, j)), round(start + 0.01)),
+        start: cue_start,
+        end: cue_end,
         text: message,
         tokens: words,
       },

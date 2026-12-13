@@ -134,7 +134,7 @@ export const ko_kr_agent_page = {
     stop: "중지",
     applying: "프로젝트 변경 사항을 적용 중입니다. 완료될 때까지 중지할 수 없습니다",
     add_file: "파일 추가",
-    common_instructions: "자주 쓰는 명령",
+    common_instructions: "명령",
     continue: "계속",
     edit: "수정",
     copy: "복사",
@@ -203,5 +203,52 @@ export const ko_kr_agent_page = {
       "여러분의 작은 별 ✨ 은 LinguaGacha 에게 아주 소중해요 …!\n쓸만하다고 느끼셨다면 GitHub 프로젝트 페이지에서 Star 를 눌러주세요 …!",
     never_remind: "다시 보지 않기",
     open_github: "GitHub로 이동",
+  },
+  mascot: {
+    celebrate: {
+      a: "대성공이야!",
+      b: "끝났어, Aibō~",
+      c: "흥, 식은 죽 먹기지!",
+      d: "나한테 맡기길 잘했지!",
+    },
+    happy: {
+      a: "으음… 한 번만 더 쓰다듬어도 돼",
+      b: "왜 그래, Aibō~",
+      c: "헤헤~",
+    },
+    pout: {
+      a: "그만 좀 찔러!",
+      b: "따, 딱히 부끄러운 거 아니거든!",
+      c: "또 찌르면 진짜 삐질 거야!",
+    },
+    bump: {
+      a: "아야~",
+      b: "으악, 머리 부딪힐 뻔했잖아!",
+      c: "살살 던져 줘, Aibō~",
+    },
+    dizzy: {
+      a: "으으… 어지러워…",
+      b: "Aibō, 너무 높은 데서 놨잖아!",
+    },
+    working: {
+      a: "음… 어떻게 처리할지 고민 중이야~",
+      b: "열심히 진행하고 있어, 잠깐만 기다려 줘~",
+      c: "서두르지 마, Aibō, 나한테 맡겨~",
+    },
+    batch_working: {
+      a: "풀파워로 번역 중이야!",
+      b: "하나씩 차근차근 진행 중~",
+      c: "흥, 이 정도 일괄 번역쯤이야 식은 죽 먹기지!",
+    },
+    tips: {
+      search_model: {
+        a: "💡 검색 모델을 설정하면 웹 검색으로 더 똑똑하게 도울 수 있어~",
+        b: "💡 검색 모델만 붙여 주면 고유명사랑 배경 설정도 훨씬 정확하게 찾아줄게!",
+      },
+      media_model: {
+        a: "💡 Gemini 등을 미디어 모델로 설정하면 영상·음성 번역이 훨씬 더 좋아져~",
+        b: "💡 미디어 모델을 Gemini로 설정해 주면 영상·음성 인식도 훨씬 정확하게 해줄게!",
+      },
+    },
   },
 } satisfies LocaleMessageSchema<typeof zh_cn_agent_page>;

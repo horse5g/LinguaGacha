@@ -1,6 +1,6 @@
-import type { ModelAgentLimits } from "../domain/model-agent";
+import type { ModelThinkingLevel } from "../domain/model";
 import { is_json_record, type JsonRecord } from "../domain/json";
-import type { Locale } from "../domain/app-language";
+import { LOCALES, type Locale } from "../domain/app-language";
 
 /** 工程知识和工作区预览共用 UTF-8 文档字节上限。 */
 export const AGENT_DOCUMENT_MAX_BYTES = 2 * 1024 * 1024;
@@ -13,6 +13,22 @@ export type AgentWorkspaceLinkResult = Readonly<{ status: "saved" | "opened" | "
 
 /** skill 展示描述是按应用支持语言补全的 UI 值，不参与模型能力判断。 */
 export type AgentSkillDisplayDescriptions = JsonRecord & Record<Locale, string>;
+
+/** 按应用支持语言构造完整的技能展示描述映射，未单独指定的语言回退到默认文案。 */
+export function create_agent_skill_display_descriptions(
+  fallback: string,
+  overrides?: Partial<Record<Locale, string>>,
+): AgentSkillDisplayDescriptions {
+  const descriptions = Object.fromEntries(
+    LOCALES.map((locale) => [locale, fallback]),
+  ) as AgentSkillDisplayDescriptions;
+  if (overrides === undefined) return descriptions;
+  for (const locale of LOCALES) {
+    const value = overrides[locale];
+    if (value !== undefined) descriptions[locale] = value;
+  }
+  return descriptions;
+}
 
 /** 可引用技能仅公开补全所需的稳定名称与 UI 描述。 */
 export type AgentSkillSnapshot = JsonRecord & {
@@ -36,7 +52,6 @@ export type AgentChatStatus = "idle" | "running" | "stopping";
 /** 当前模型可见历史及其是否存在可压缩的旧段。 */
 export type AgentContextSnapshot = JsonRecord & {
   tokens: number | null; // 尚未建立模型历史时为 null
-  limits: ModelAgentLimits | null; // 当前会话实际容量，独立于下一轮模型选择
   compactable: boolean; // 后端按动态保留预算预判，实际合法切点由 SDK 决定
 };
 
@@ -213,11 +228,18 @@ export type AgentUsageSnapshot = JsonRecord & {
   cacheWrite: number; // 写入缓存的输入
 };
 
+/** 对话独立持有的主控模型绑定；null 表示尚未产生对话记录、继续跟随全局默认。 */
+export type AgentChatModelBinding = JsonRecord & {
+  id: string; // ProviderModelConfig.id
+  thinkingLevel: ModelThinkingLevel; // 对话独立持有的主控思考等级
+};
+
 /** GET `snapshot` 与 `snapshot_seed` 共用的完整会话形状。 */
 export type AgentChatSnapshot = {
   chatId: string; // 对话重置与工程切换后改变，用于识别草稿所属对话。
   revision: number;
   state: AgentChatStatus;
+  model: AgentChatModelBinding | null; // 产生对话记录后独立持有的主控模型与思考等级；null 表示跟随全局默认。
   pendingDecision: AgentPendingDecision | null;
   entries: AgentEntry[];
   skills: AgentSkillSnapshot[];
@@ -230,15 +252,16 @@ export type AgentChatSnapshot = {
   exportedRoundId: string | null; // 运行收尾后的导出轮次，开始新运行或重置时清空。
 };
 
-/** 写命令只确认后端受理到的事件边界，公开事实继续由事件同步。 */
+/** 写命令确认后端受理到的事件边界，附带本次同步产生的事件供消费端与 SSE 幂等消重。 */
 export type AgentCommandAck = Readonly<{
   revision: number;
+  events?: readonly AgentChatEvent[];
 }>;
 
 /** 产品输入操作与 SDK 输入尝试分别拥有身份，传输重试只能复用同一操作。 */
 export const AGENT_INPUT_COMMAND_ID_LIMIT = 128;
 export type AgentInputCommandKind = "send" | "queue_send" | "revise" | "fork" | "continue";
-export type AgentInputCommandStatus = "pending" | "accepted" | "cancelled";
+export type AgentInputCommandStatus = "pending" | "accepted";
 export type AgentInputCommandAck = AgentCommandAck & {
   status: AgentInputCommandStatus | "unknown";
 };
@@ -247,6 +270,7 @@ export type AgentInputCommandAck = AgentCommandAck & {
 export type AgentChatChange =
   | { type: "entry_upsert"; entry: AgentEntry }
   | { type: "chat_status"; state: AgentChatStatus }
+  | { type: "model"; model: AgentChatModelBinding | null }
   | { type: "skills_changed"; skills: AgentSkillSnapshot[] }
   | { type: "pending_decision"; pendingDecision: AgentPendingDecision | null }
   | { type: "input_queue"; inputQueue: AgentInputQueueSnapshot }
