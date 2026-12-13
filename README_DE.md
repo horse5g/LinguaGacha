@@ -2,7 +2,7 @@
   <img width="640px"  alt="hero-wide-v1" src="https://github.com/user-attachments/assets/ca23dd6d-a676-4c6b-a33e-0a2687bff534" />
 </div>
 <div align=center>
-  <img src="https://img.shields.io/github/v/release/neavo/LinguaGacha"/>   <img src="https://img.shields.io/github/stars/neavo/LinguaGacha"/>
+  <a href="https://github.com/horse5g/LinguaGacha/actions/workflows/windows.yml"><img alt="Build Windows x64" src="https://github.com/horse5g/LinguaGacha/actions/workflows/windows.yml/badge.svg?branch=main" /></a>
 </div>
 <p align='center'>All-in-One-Übersetzungs-AGENT Harness · Ein Klick · Hohe Qualität · Alle Formate</p>
 <p align='center'>Comics Spiele Audio &amp; Video E-Books · PDF EPUB ASMR MANGA COMIC RPGGAME GALGAME</p>
@@ -10,7 +10,33 @@
 ## 🌍 README
 - [ [中文](./README.md) | [English](./README_EN.md) | [日本語](./README_JA.md) | [한국어](./README_KO.md) | [Deutsch](./README_DE.md) | [Português](./README_PT.md) | [Tiếng Việt](./README_VI.md) ]
 
-## 📢 Überblick
+## Was dieser Fork ergänzt
+
+**[horse5g/LinguaGacha](https://github.com/horse5g/LinguaGacha)** · [Windows x64](https://github.com/horse5g/LinguaGacha/actions/workflows/windows.yml) · [Formate und Grenzen (Englisch)](./README_EN.md#visual-novel-scene-files) · [Desktop und CLI (Englisch)](./README_EN.md#visual-novel-tools)
+
+Dieser Fork von [neavo/LinguaGacha](https://github.com/neavo/LinguaGacha) erweitert die Übersetzung von Visual Novels. Wähle einen unterstützten Spielordner, übersetze die extrahierten Dialoge in der Workbench und erzeuge Ersatzarchive. Das Entpacken und Packen der Skripte übernimmt die Anwendung.
+
+| Engine | Archive im Spielordner | Einzelne Skripte |
+| --- | --- | --- |
+| CatSystem2 | KIF `.int` | `.cst` |
+| Artemis | PF2 / PF6 / PF8 `.pfs`, `.pfs.001` | `.ast`, `.asb`, `.artemis.txt` |
+| SiglusEngine | `Scene.pck` | — |
+| KiriKiri / KAG / KiriKiri Z | `.xp3` | `.ks`, `.scn` |
+| AdvHD / WillPlus | `.arc` | `.ws2` |
+
+Beim Ordnerimport sucht die Anwendung nach SiglusEngine-Profilen und Schlüsseln, erkennt KAG SimpleCrypt und prüft die unterstützten XP3-Filter.
+
+**Schatztruhe → Visual-Novel-Werkzeuge** · `cli.exe vn --help`
+
+- Prüfe vor der Übersetzung die Kompatibilität. In gespeicherten Projekten kannst du abweichende Namen und Dialoge finden, Begriffe mit einem JSON-Wörterbuch abgleichen und eine Schrift auf fehlende Zeichen prüfen.
+- Die Dialogvorschau zeigt den Kontext. Statische KAG-Verweise führen auch in andere Skripte. Überlaufwarnungen bleiben deaktiviert, bis ein spielspezifischer Patch die Maße des Dialogfensters liefert.
+- Der Export prüft geänderte Skripte und kann geprüfte Archive wiederverwenden. Installiere einzelne Archive oder stelle ihre Sicherung wieder her. Teste mit einer Spielkopie. Die Unterstützung verschlüsselter Archive hängt von der Spielversion ab.
+
+Bewahre `.linguagacha-patches` im Exportordner auf. Importiere ältere KAG-Skripte erneut, damit neue Auswahlziele erkannt werden.
+
+**[Windows x64 · GitHub Actions](https://github.com/horse5g/LinguaGacha/actions/workflows/windows.yml)** — Wähle einen erfolgreichen Build für den gewünschten Commit und lade das Artefakt `LinguaGacha-Windows-x64` herunter. Entpacke die darin enthaltene portable ZIP-Datei.
+
+## 📢 Überblick (Originalprojekt)
 - [LinguaGacha](https://github.com/neavo/LinguaGacha) (/ˈlɪŋɡwə ˈɡɑːtʃə/), ein auf Übersetzung spezialisiertes `AGENT Harness` der nächsten Generation
 - `Ein Klick`
   - Original rein, Übersetzung raus
@@ -58,7 +84,7 @@
   - `Unity` `Naninovel` `Kirikiri` `SRPG Studio` `RPG Developer Bakin` `RealLive` `Escude`
   - `Bruns` `YU-RIS` `Selene` `Artemis` `LiveMaker`
 
-## 🛸 Erste Schritte
+## 🛸 Erste Schritte (Originalprojekt)
 - Laden Sie die Anwendung von der [Release-Seite](https://github.com/neavo/LinguaGacha/releases) herunter
   - Windows:
     - Laden Sie je nach CPU-Typ `*_Windows_x64.zip` oder `*_Windows_arm64.zip` herunter
@@ -96,25 +122,13 @@
   - [Bewährte Vorgehensweisen für hochwertige Übersetzungen von RPGMAKER-Spielen](https://github.com/neavo/LinguaGacha/wiki/BestPracticeForRPGMaker)
 - Ausführlichere Informationen zu den Funktionen finden Sie im [Wiki](https://github.com/neavo/LinguaGacha/wiki)
 
-## Patches für Visual Novels
-
-CatSystem2 · Artemis · SiglusEngine · KiriKiri / KAG / KiriKiri Z · AdvHD
-
-Öffne beim Korrekturlesen einen Dialog. Überlaufwarnungen sind standardmäßig deaktiviert. Nur ein spielspezifischer Patch mit Angaben zum Dialogfenster aktiviert sie. Der Kontext bleibt innerhalb der Szene. Bei KAG kannst du über relative Pfade zu anderen Skripten im selben Archiv oder Ordnerbaum wechseln. Importiere ältere KAG-Skripte dafür erneut. Der Export prüft geänderte Dateien vor dem Schreiben. Teste den Patch in einer Spielkopie.
-
-[Formate und Anleitung auf Englisch](README_EN.md#visual-novel-scene-files)
-
-Öffne **Schatztruhe → Visual-Novel-Werkzeuge**, um Spiele und Übersetzungen zu prüfen oder Patches zu verwalten. Wähle das Spielarchiv und den Patch aus dem ursprünglichen Exportordner. Prüfe beide Pfade vor der Bestätigung. Zum Wiederherstellen genügt das Spielarchiv.
-
-`cli.exe vn --help` zeigt Befehle für Kompatibilitätsberichte, Schrift- und Konsistenzprüfungen sowie die Installation und Wiederherstellung einzelner Archive.
-
-## 📅 Neueste Updates
+## 📅 Neueste Updates (Originalprojekt)
 - 20261213 v0.149.0
   - Neue Format-Skills für `GALGAME`-Engines
-    - `Bruns` [#1218](../../issues/1218) `YU-RIS` [#1215](../../issues/1215)
-    - `Selene` [#1219](../../issues/1219) `Artemis` [#1221](../../issues/1221)
-  - Deutlich präzisere Zeitangaben bei Audioübersetzungen [#1214](../../issues/1214)
-  - Fehlerbehebungen und Verbesserungen [#1216](../../issues/1216) [#1220](../../issues/1220)
+    - `Bruns` [#1218](https://github.com/neavo/LinguaGacha/issues/1218) `YU-RIS` [#1215](https://github.com/neavo/LinguaGacha/issues/1215)
+    - `Selene` [#1219](https://github.com/neavo/LinguaGacha/issues/1219) `Artemis` [#1221](https://github.com/neavo/LinguaGacha/issues/1221)
+  - Deutlich präzisere Zeitangaben bei Audioübersetzungen [#1214](https://github.com/neavo/LinguaGacha/issues/1214)
+  - Fehlerbehebungen und Verbesserungen [#1216](https://github.com/neavo/LinguaGacha/issues/1216) [#1220](https://github.com/neavo/LinguaGacha/issues/1220)
 
 ## ❓ FAQ
 - Kann ich ohne `AGENT` übersetzen\

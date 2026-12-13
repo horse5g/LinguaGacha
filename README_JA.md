@@ -2,7 +2,7 @@
   <img width="640px"  alt="hero-wide-v1" src="https://github.com/user-attachments/assets/ca23dd6d-a676-4c6b-a33e-0a2687bff534" />
 </div>
 <div align=center>
-  <img src="https://img.shields.io/github/v/release/neavo/LinguaGacha"/>   <img src="https://img.shields.io/github/stars/neavo/LinguaGacha"/>
+  <a href="https://github.com/horse5g/LinguaGacha/actions/workflows/windows.yml"><img alt="Build Windows x64" src="https://github.com/horse5g/LinguaGacha/actions/workflows/windows.yml/badge.svg?branch=main" /></a>
 </div>
 <p align='center'>万能翻訳 AGENT Harness · ワンクリック · 高品質 · 全形式</p>
 <p align='center'>漫画 ゲーム 音声・動画 電子書籍 · PDF EPUB ASMR MANGA COMIC RPGGAME GALGAME</p>
@@ -13,7 +13,33 @@
 ## 🌍 README
 - [ [中文](./README.md) | [English](./README_EN.md) | [日本語](./README_JA.md) | [한국어](./README_KO.md) | [Deutsch](./README_DE.md) | [Português](./README_PT.md) | [Tiếng Việt](./README_VI.md) ]
 
-## 📢 概要
+## このフォークで追加した機能
+
+**[horse5g/LinguaGacha](https://github.com/horse5g/LinguaGacha)** · [Windows x64](https://github.com/horse5g/LinguaGacha/actions/workflows/windows.yml) · [対応形式と制限（英語）](./README_EN.md#visual-novel-scene-files) · [デスクトップと CLI の使い方（英語）](./README_EN.md#visual-novel-tools)
+
+[neavo/LinguaGacha](https://github.com/neavo/LinguaGacha) をベースに、ビジュアルノベル向けの翻訳機能を追加しました。対応ゲームのフォルダーを選び、ワークベンチで抽出された台詞を翻訳すると、差し替え用のアーカイブを生成できます。手動での展開や再梱包は不要です。
+
+| エンジン | ゲームフォルダー内のアーカイブ | 個別のスクリプト |
+| --- | --- | --- |
+| CatSystem2 | KIF `.int` | `.cst` |
+| Artemis | PF2 / PF6 / PF8 `.pfs`, `.pfs.001` | `.ast`, `.asb`, `.artemis.txt` |
+| SiglusEngine | `Scene.pck` | — |
+| KiriKiri / KAG / KiriKiri Z | `.xp3` | `.ks`, `.scn` |
+| AdvHD / WillPlus | `.arc` | `.ws2` |
+
+フォルダーの取り込み時に SiglusEngine のプロファイルとキーを探し、KAG SimpleCrypt を識別し、対応する XP3 フィルターを調べます。
+
+**宝箱 → ビジュアルノベルツール** · `cli.exe vn --help`
+
+- 翻訳前にゲームの互換性を調べられます。保存済みのプロジェクトで人名や台詞の訳の揺れを探し、JSON 用語集との照合や指定フォントの文字不足の確認もできます。
+- 校正では台詞のプレビューと前後の文脈を確認でき、KAG の固定リンクから別のスクリプトに移動できます。はみ出し警告は、ゲーム専用パッチに会話枠の設定がある場合のみ有効です。
+- 出力時に変更したスクリプトを検証し、検証済みのアーカイブを再利用できます。適用と復元はアーカイブ単位です。暗号化への対応はゲームのバージョンによって異なるため、ゲームのコピーでお試しください。
+
+出力先の `.linguagacha-patches` は保存してください。以前の KAG プロジェクトでは、選択肢を認識するためにスクリプトを再度取り込んでください。
+
+**[Windows x64 · GitHub Actions](https://github.com/horse5g/LinguaGacha/actions/workflows/windows.yml)** — 対象コミットの成功したビルドから `LinguaGacha-Windows-x64` をダウンロードし、中のポータブル版 ZIP を展開してください。
+
+## 📢 概要 (本家)
 - [LinguaGacha](https://github.com/neavo/LinguaGacha) (/ˈlɪŋɡwə ˈɡɑːtʃə/)、翻訳に特化した次世代の `AGENT Harness`
 - `ワンクリック`
   - 原文を入れれば、訳文が出てくる
@@ -61,7 +87,7 @@
   - `Unity` `Naninovel` `Kirikiri` `SRPG Studio` `RPG Developer Bakin` `RealLive` `Escude`
   - `Bruns` `YU-RIS` `Selene` `Artemis` `LiveMaker`
 
-## 🛸 ワークフロー
+## 🛸 ワークフロー (本家)
 - [リリースページ](https://github.com/neavo/LinguaGacha/releases) からアプリケーションをダウンロード
   - Windows:
     - CPU の種類に応じて `*_Windows_x64.zip` または `*_Windows_arm64.zip` をダウンロード
@@ -99,25 +125,13 @@
   - [RPGMAKER ゲームの高品質翻訳ガイド](https://github.com/neavo/LinguaGacha/wiki/BestPracticeForRPGMakerEN)
 - 各機能の詳しい説明は [Wiki](https://github.com/neavo/LinguaGacha/wiki) をご覧ください
 
-## ビジュアルノベルのパッチ
-
-CatSystem2 · Artemis · SiglusEngine · KiriKiri / KAG / KiriKiri Z · AdvHD
-
-校正画面で台詞を開くと、編集中の訳文が表示されます。はみ出し警告は既定でオフです。会話枠の設定を含むゲーム専用パッチがある場合のみ有効になります。前後の台詞はシーンごとに確認できます。KAG では相対パスで同じアーカイブやフォルダー階層内の別のスクリプトに移動できます。既存の KAG スクリプトは再度取り込んでください。出力前に変更内容を読み戻して検証します。ゲームのコピーで動作を確認してください。
-
-[対応形式と使い方（英語）](README_EN.md#visual-novel-scene-files)
-
-**宝箱 → ビジュアルノベルツール** からゲームや訳文の確認、パッチ管理ができます。適用時はゲームのアーカイブと元の出力フォルダー内のパッチを選び、両方のパスを確認してください。復元時はゲームのアーカイブだけを選択します。
-
-`cli.exe vn --help` で互換性レポート、訳文の一貫性とフォントの確認、アーカイブ単位の導入と復元のコマンドを確認できます。
-
-## 📅 最近の更新
+## 📅 最近の更新 (本家)
 - 20261213 v0.149.0
   - `GALGAME` 向けフォーマットスキルを追加
-    - `Bruns` [#1218](../../issues/1218) `YU-RIS` [#1215](../../issues/1215)
-    - `Selene` [#1219](../../issues/1219) `Artemis` [#1221](../../issues/1221)
-  - 音声翻訳のタイムラインの精度を大幅に向上 [#1214](../../issues/1214)
-  - 修正と改善 [#1216](../../issues/1216) [#1220](../../issues/1220)
+    - `Bruns` [#1218](https://github.com/neavo/LinguaGacha/issues/1218) `YU-RIS` [#1215](https://github.com/neavo/LinguaGacha/issues/1215)
+    - `Selene` [#1219](https://github.com/neavo/LinguaGacha/issues/1219) `Artemis` [#1221](https://github.com/neavo/LinguaGacha/issues/1221)
+  - 音声翻訳のタイムラインの精度を大幅に向上 [#1214](https://github.com/neavo/LinguaGacha/issues/1214)
+  - 修正と改善 [#1216](https://github.com/neavo/LinguaGacha/issues/1216) [#1220](https://github.com/neavo/LinguaGacha/issues/1220)
 
 ## ❓ よくある質問
 - `AGENT` を使わずに翻訳できますか\

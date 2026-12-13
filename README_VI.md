@@ -2,7 +2,7 @@
   <img width="640px"  alt="hero-wide-v1" src="https://github.com/user-attachments/assets/ca23dd6d-a676-4c6b-a33e-0a2687bff534" />
 </div>
 <div align=center>
-  <img src="https://img.shields.io/github/v/release/neavo/LinguaGacha"/>   <img src="https://img.shields.io/github/stars/neavo/LinguaGacha"/>
+  <a href="https://github.com/horse5g/LinguaGacha/actions/workflows/windows.yml"><img alt="Build Windows x64" src="https://github.com/horse5g/LinguaGacha/actions/workflows/windows.yml/badge.svg?branch=main" /></a>
 </div>
 <p align='center'>AGENT Harness Dịch Thuật Toàn Năng · Một Bấm · Chất Lượng Cao · Mọi Định Dạng</p>
 <p align='center'>Truyện Tranh Game Âm Thanh &amp; Video Sách Điện Tử · PDF EPUB ASMR MANGA COMIC RPGGAME GALGAME</p>
@@ -10,7 +10,33 @@
 ## 🌍 README
 - [ [中文](./README.md) | [English](./README_EN.md) | [日本語](./README_JA.md) | [한국어](./README_KO.md) | [Deutsch](./README_DE.md) | [Português](./README_PT.md) | [Tiếng Việt](./README_VI.md) ]
 
-## 📢 Tổng quan
+## Các tính năng bổ sung của bản fork
+
+**[horse5g/LinguaGacha](https://github.com/horse5g/LinguaGacha)** · [Windows x64](https://github.com/horse5g/LinguaGacha/actions/workflows/windows.yml) · [Định dạng và giới hạn (tiếng Anh)](./README_EN.md#visual-novel-scene-files) · [Hướng dẫn giao diện và CLI (tiếng Anh)](./README_EN.md#visual-novel-tools)
+
+Bản fork này của [neavo/LinguaGacha](https://github.com/neavo/LinguaGacha) bổ sung quy trình dịch visual novel. Chọn thư mục game được hỗ trợ, dịch lời thoại đã trích xuất trong Bàn làm việc rồi tạo gói thay thế. Ứng dụng tự giải nén và đóng gói lại kịch bản.
+
+| Engine | Gói trong thư mục game | Kịch bản rời |
+| --- | --- | --- |
+| CatSystem2 | KIF `.int` | `.cst` |
+| Artemis | PF2 / PF6 / PF8 `.pfs`, `.pfs.001` | `.ast`, `.asb`, `.artemis.txt` |
+| SiglusEngine | `Scene.pck` | — |
+| KiriKiri / KAG / KiriKiri Z | `.xp3` | `.ks`, `.scn` |
+| AdvHD / WillPlus | `.arc` | `.ws2` |
+
+Khi nhập thư mục, ứng dụng tìm cấu hình và khóa SiglusEngine, nhận diện KAG SimpleCrypt và thử các bộ lọc XP3 được hỗ trợ.
+
+**Hộp công cụ → Công cụ visual novel** · `cli.exe vn --help`
+
+- Kiểm tra khả năng tương thích trước khi dịch. Với dự án đã lưu, bạn có thể tìm tên và lời thoại dịch thiếu nhất quán, đối chiếu với từ điển JSON và kiểm tra ký tự còn thiếu trong phông chữ đã chọn.
+- Xem trước lời thoại theo ngữ cảnh và theo các liên kết tĩnh của KAG sang kịch bản khác. Cảnh báo tràn chữ chỉ bật khi bản vá riêng cho game cung cấp thông số khung thoại.
+- Khi xuất, ứng dụng kiểm tra các kịch bản đã sửa và có thể dùng lại các gói đã xác minh. Bạn có thể cài từng gói hoặc khôi phục bản sao lưu. Hãy thử trên bản sao của game vì khả năng xử lý mã hóa tùy thuộc vào phiên bản.
+
+Giữ `.linguagacha-patches` trong thư mục xuất. Nhập lại kịch bản KAG cũ để nhận diện các lựa chọn mới.
+
+**[Windows x64 · GitHub Actions](https://github.com/horse5g/LinguaGacha/actions/workflows/windows.yml)** — Chọn lần dựng thành công của commit mong muốn, tải tệp `LinguaGacha-Windows-x64` trong mục Artifacts rồi giải nén tệp ZIP di động bên trong.
+
+## 📢 Tổng quan (Dự án gốc)
 - [LinguaGacha](https://github.com/neavo/LinguaGacha) (/ˈlɪŋɡwə ˈɡɑːtʃə/), `AGENT Harness` thế hệ mới chuyên biệt cho dịch thuật
 - `Một bấm`
   - Đưa bản gốc vào, nhận ngay bản dịch
@@ -58,7 +84,7 @@
   - `Unity` `Naninovel` `Kirikiri` `SRPG Studio` `RPG Developer Bakin` `RealLive` `Escude`
   - `Bruns` `YU-RIS` `Selene` `Artemis` `LiveMaker`
 
-## 🛸 Quy trình cơ bản
+## 🛸 Quy trình cơ bản (Dự án gốc)
 - Tải ứng dụng từ [trang Releases](https://github.com/neavo/LinguaGacha/releases)
   - Windows:
     - Tải `*_Windows_x64.zip` hoặc `*_Windows_arm64.zip` tùy theo loại CPU của bạn
@@ -96,25 +122,13 @@
   - [Thực hành tốt nhất để dịch game RPGMAKER Engine](https://github.com/neavo/LinguaGacha/wiki/BestPracticeForRPGMakerEN)
 - Bạn có thể xem thêm chi tiết từng tính năng trên [Wiki](https://github.com/neavo/LinguaGacha/wiki)
 
-## Bản vá visual novel
-
-CatSystem2 · Artemis · SiglusEngine · KiriKiri / KAG / KiriKiri Z · AdvHD
-
-Mở lời thoại trong phần hiệu đính để xem trước bản dịch khi nhập. Cảnh báo tràn chữ mặc định được tắt và chỉ bật khi có bản vá riêng cho game cung cấp thông số khung thoại. Ngữ cảnh được giới hạn trong từng cảnh. Với KAG, bạn có thể theo đường dẫn tương đối đến kịch bản khác trong cùng gói hoặc cây thư mục. Hãy nhập lại kịch bản KAG cũ để nhận liên kết. Ứng dụng đọc lại và kiểm tra các tệp đã sửa trước khi ghi. Hãy thử bản vá trên bản sao của game.
-
-[Định dạng và hướng dẫn bằng tiếng Anh](README_EN.md#visual-novel-scene-files)
-
-Mở **Hộp công cụ → Công cụ visual novel** để kiểm tra game, bản dịch và quản lý bản vá. Chọn tệp game và bản vá trong thư mục xuất ban đầu. Kiểm tra cả hai đường dẫn trước khi xác nhận. Để khôi phục, chỉ cần chọn tệp game.
-
-`cli.exe vn --help` liệt kê các lệnh kiểm tra tương thích, phông chữ và tính nhất quán của bản dịch, cài đặt bản vá và khôi phục từng tệp.
-
-## 📅 Cập nhật gần đây
+## 📅 Cập nhật gần đây (Dự án gốc)
 - 20261213 v0.149.0
   - Thêm kỹ năng định dạng cho các engine `GALGAME`
-    - `Bruns` [#1218](../../issues/1218) `YU-RIS` [#1215](../../issues/1215)
-    - `Selene` [#1219](../../issues/1219) `Artemis` [#1221](../../issues/1221)
-  - Cải thiện đáng kể độ chính xác của các mốc thời gian khi dịch âm thanh [#1214](../../issues/1214)
-  - Sửa lỗi và cải tiến [#1216](../../issues/1216) [#1220](../../issues/1220)
+    - `Bruns` [#1218](https://github.com/neavo/LinguaGacha/issues/1218) `YU-RIS` [#1215](https://github.com/neavo/LinguaGacha/issues/1215)
+    - `Selene` [#1219](https://github.com/neavo/LinguaGacha/issues/1219) `Artemis` [#1221](https://github.com/neavo/LinguaGacha/issues/1221)
+  - Cải thiện đáng kể độ chính xác của các mốc thời gian khi dịch âm thanh [#1214](https://github.com/neavo/LinguaGacha/issues/1214)
+  - Sửa lỗi và cải tiến [#1216](https://github.com/neavo/LinguaGacha/issues/1216) [#1220](https://github.com/neavo/LinguaGacha/issues/1220)
 
 ## ❓ Câu hỏi thường gặp
 - Có thể dịch mà không dùng `AGENT` không\

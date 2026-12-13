@@ -2,7 +2,7 @@
   <img width="640px"  alt="hero-wide-v1" src="https://github.com/user-attachments/assets/ca23dd6d-a676-4c6b-a33e-0a2687bff534" />
 </div>
 <div align=center>
-  <img src="https://img.shields.io/github/v/release/neavo/LinguaGacha"/>   <img src="https://img.shields.io/github/stars/neavo/LinguaGacha"/>
+  <a href="https://github.com/horse5g/LinguaGacha/actions/workflows/windows.yml"><img alt="Build Windows x64" src="https://github.com/horse5g/LinguaGacha/actions/workflows/windows.yml/badge.svg?branch=main" /></a>
 </div>
 <p align='center'>全能翻译 AGENT Harness · 一键 · 高质量 · 全格式</p>
 <p align='center'>漫画 游戏 音视频 电子书 · PDF EPUB ASMR MANGA COMIC RPGGAME GALGAME</p>
@@ -10,7 +10,33 @@
 ## 🌍 README
 - [ [中文](./README.md) | [English](./README_EN.md) | [日本語](./README_JA.md) | [한국어](./README_KO.md) | [Deutsch](./README_DE.md) | [Português](./README_PT.md) | [Tiếng Việt](./README_VI.md) ]
 
-## 📢 概述
+## 此分支新增了什么
+
+**[horse5g/LinguaGacha](https://github.com/horse5g/LinguaGacha)** · [Windows x64](https://github.com/horse5g/LinguaGacha/actions/workflows/windows.yml) · [格式与限制（英文）](./README_EN.md#visual-novel-scene-files) · [桌面与命令行指南（英文）](./README_EN.md#visual-novel-tools)
+
+此分支基于 [neavo/LinguaGacha](https://github.com/neavo/LinguaGacha)，增加了视觉小说翻译流程。选择支持的游戏目录，在工作台翻译提取出的对白，再生成替换封包，无需手动解包和重新打包。
+
+| 引擎 | 游戏目录中的封包 | 独立脚本 |
+| --- | --- | --- |
+| CatSystem2 | KIF `.int` | `.cst` |
+| Artemis | PF2 / PF6 / PF8 `.pfs`, `.pfs.001` | `.ast`, `.asb`, `.artemis.txt` |
+| SiglusEngine | `Scene.pck` | — |
+| KiriKiri / KAG / KiriKiri Z | `.xp3` | `.ks`, `.scn` |
+| AdvHD / WillPlus | `.arc` | `.ws2` |
+
+导入游戏目录时会检测 SiglusEngine 配置和密钥，识别 KAG SimpleCrypt，并尝试匹配支持的 XP3 过滤器。
+
+**百宝箱 → 视觉小说工具** · `cli.exe vn --help`
+
+- 翻译前可检查游戏兼容性。选择已保存的工程可检查人名和对白是否一致，还能使用 JSON 术语表核对译名，或检查所选字体是否缺字。
+- 校对时可预览对白、查看上下文，并沿 KAG 的静态选项跳转到其他脚本。溢出提示默认关闭，仅在游戏专用补丁提供对话框参数时启用。
+- 导出时会校验修改过的脚本，并可复用已验证的封包。每次可安装一个封包或还原备份。请用游戏副本测试。加密支持取决于游戏版本。
+
+保留导出目录中的 `.linguagacha-patches`，旧版 KAG 工程请重新导入脚本以识别新增的选项。
+
+**[Windows x64 · GitHub Actions](https://github.com/horse5g/LinguaGacha/actions/workflows/windows.yml)** — 选择对应提交的成功构建，下载 `LinguaGacha-Windows-x64` 构建产物，再解压其中的便携版 ZIP。
+
+## 📢 概述 (上游项目)
 - [LinguaGacha](https://github.com/neavo/LinguaGacha) (/ˈlɪŋɡwə ˈɡɑːtʃə/)，翻译特化的次世代 `AGENT Harness`
 - `一键`
   - 生肉进，熟肉出
@@ -58,7 +84,7 @@
   - `Unity` `Naninovel` `Kirikiri` `SRPG Studio` `RPG Developer Bakin` `RealLive` `Escude`
   - `Bruns` `YU-RIS` `Selene` `Artemis` `LiveMaker`
 
-## 🛸 基本流程
+## 🛸 基本流程 (上游项目)
 - 从 [发布页](https://github.com/neavo/LinguaGacha/releases) 下载应用
   - Windows:
     - 根据 CPU 类型下载 `*_Windows_x64.zip` 或 `*_Windows_arm64.zip`
@@ -96,25 +122,13 @@
   - [高质量翻译 RPGMAKER 引擎游戏的最佳实践](https://github.com/neavo/LinguaGacha/wiki/BestPracticeForRPGMaker)
 - 你可以在 [Wiki](https://github.com/neavo/LinguaGacha/wiki) 找到各项功能的更详细介绍
 
-## 视觉小说补丁
-
-CatSystem2 · Artemis · SiglusEngine · KiriKiri / KAG / KiriKiri Z · AdvHD
-
-在校对页打开对白，预览会随译文更新。溢出提示默认关闭，仅当游戏专用补丁提供对话框参数时才启用。上下文按场景显示，KAG 可通过相对路径跳转到同一封包或文件夹树中的其他脚本。旧工程需重新导入 KAG 脚本才能识别标签。生成时会回读校验，校验失败的文件不会写出。请在游戏副本中测试。
-
-[格式与操作说明（英文）](README_EN.md#visual-novel-scene-files)
-
-打开 **百宝箱 → 视觉小说工具** 即可检查游戏目录、检查工程译文或管理补丁，无需先打开工程。安装时选择游戏中的封包和原导出目录中的补丁，确认前核对两个路径。恢复时只需选择游戏中的封包。
-
-`cli.exe vn --help` 可查看游戏兼容性报告、检查译文一致性和字体缺字，以及安装、备份和还原单个封包。
-
-## 📅 近期更新
+## 📅 近期更新 (上游项目)
 - 20261213 v0.149.0
   - 新增 `GALGAME` 类格式技能
-    - `Bruns` [#1218](../../issues/1218) `YU-RIS` [#1215](../../issues/1215)
-    - `Selene` [#1219](../../issues/1219) `Artemis` [#1221](../../issues/1221)
-  - 显著加强音频翻译时间轴的准确性 [#1214](../../issues/1214)
-  - 修复与改进 [#1216](../../issues/1216) [#1220](../../issues/1220)
+    - `Bruns` [#1218](https://github.com/neavo/LinguaGacha/issues/1218) `YU-RIS` [#1215](https://github.com/neavo/LinguaGacha/issues/1215)
+    - `Selene` [#1219](https://github.com/neavo/LinguaGacha/issues/1219) `Artemis` [#1221](https://github.com/neavo/LinguaGacha/issues/1221)
+  - 显著加强音频翻译时间轴的准确性 [#1214](https://github.com/neavo/LinguaGacha/issues/1214)
+  - 修复与改进 [#1216](https://github.com/neavo/LinguaGacha/issues/1216) [#1220](https://github.com/neavo/LinguaGacha/issues/1220)
 
 ## ❓ 常见问题
 - 可以不使用 `AGENT` 翻译吗\

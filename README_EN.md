@@ -2,7 +2,7 @@
   <img width="640px"  alt="hero-wide-v1" src="https://github.com/user-attachments/assets/ca23dd6d-a676-4c6b-a33e-0a2687bff534" />
 </div>
 <div align=center>
-  <img src="https://img.shields.io/github/v/release/neavo/LinguaGacha"/>   <img src="https://img.shields.io/github/stars/neavo/LinguaGacha"/>
+  <a href="https://github.com/horse5g/LinguaGacha/actions/workflows/windows.yml"><img alt="Build Windows x64" src="https://github.com/horse5g/LinguaGacha/actions/workflows/windows.yml/badge.svg?branch=main" /></a>
 </div>
 <p align='center'>All-in-One Translation AGENT Harness · One-Click · High Quality · All Formats</p>
 <p align='center'>Comics Games Audio &amp; Video E-books · PDF EPUB ASMR MANGA COMIC RPGGAME GALGAME</p>
@@ -13,7 +13,31 @@
 ## 🌍 README
 - [ [中文](./README.md) | [English](./README_EN.md) | [日本語](./README_JA.md) | [한국어](./README_KO.md) | [Deutsch](./README_DE.md) | [Português](./README_PT.md) | [Tiếng Việt](./README_VI.md) ]
 
-## 📢 Overview
+## What this fork adds
+
+**[horse5g/LinguaGacha](https://github.com/horse5g/LinguaGacha)** · [Windows x64](https://github.com/horse5g/LinguaGacha/actions/workflows/windows.yml) · [Formats and limits](#visual-novel-scene-files) · [Desktop and CLI guide](#visual-novel-tools)
+
+This fork of [neavo/LinguaGacha](https://github.com/neavo/LinguaGacha) adds a visual novel workflow. Select a supported game folder, translate the extracted dialogue in the Workbench, then generate replacement archives without manually unpacking or repacking scripts.
+
+| Engine | Game folder input | Loose scripts |
+| --- | --- | --- |
+| CatSystem2 | KIF `.int` | `.cst` |
+| Artemis | PF2 / PF6 / PF8 `.pfs`, `.pfs.001` | `.ast`, `.asb`, `.artemis.txt` |
+| SiglusEngine | `Scene.pck` | — |
+| KiriKiri / KAG / KiriKiri Z | `.xp3` | `.ks`, `.scn` |
+| AdvHD / WillPlus | `.arc` | `.ws2` |
+
+Folder import checks for SiglusEngine profiles and keys, recognizes KAG SimpleCrypt, and tries supported XP3 filters.
+
+**Treasure Box → Visual Novel Tools** · `cli.exe vn --help`
+
+- Inspect the game before translating. Review a saved project for inconsistent names and dialogue, check terms against a JSON dictionary, or find missing characters in a selected font.
+- In **Proofreading**, preview dialogue in context and follow KAG choices with explicit targets across scripts. Overflow warnings stay off unless a game-specific patch supplies textbox settings.
+- When you export, LinguaGacha checks changed scripts and can reuse verified archives. Install one archive at a time and restore its backup from the same tool. Test on a copy of the game. Encryption support varies by release.
+
+**[Windows x64 · GitHub Actions](https://github.com/horse5g/LinguaGacha/actions/workflows/windows.yml)** — Choose a successful build for the commit you want and download the `LinguaGacha-Windows-x64` artifact. Extract the portable ZIP inside.
+
+## 📢 Overview (Upstream)
 - [LinguaGacha](https://github.com/neavo/LinguaGacha) (/ˈlɪŋɡwə ˈɡɑːtʃə/), a next-generation `AGENT Harness` specialized in translation
 - `One-Click`
   - Drop in the original, get a translation back
@@ -61,7 +85,7 @@
   - `Unity` `Naninovel` `Kirikiri` `SRPG Studio` `RPG Developer Bakin` `RealLive` `Escude`
   - `Bruns` `YU-RIS` `Selene` `Artemis` `LiveMaker`
 
-## 🛸 Basic Workflow
+## 🛸 Basic Workflow (Upstream)
 - Download application from [Releases page](https://github.com/neavo/LinguaGacha/releases)
   - Windows:
     - Download `*_Windows_x64.zip` or `*_Windows_arm64.zip` according to your CPU type
@@ -144,7 +168,7 @@ Open **Treasure Box → Visual Novel Tools**. You can use all three tabs without
 
 - **Compatibility** scans a game folder for scripts, archives and fonts. Expand skipped scripts to see which files need attention.
 - **Translation review** reads a saved `.lg` project. Optionally select a font and a JSON terms dictionary. **Copy JSON** copies the full report, including rows beyond the first 50 displayed in each group.
-- **Patches** installs or restores one archive at a time. Close the game, select the archive in the game folder and choose its replacement from the original export folder. Check both paths in the confirmation dialog. To undo the installation, choose the installed archive and **Restore original**. Keep both backup files beside it.
+- **Patches** installs or restores one archive at a time. Close the game, select the archive in the game folder and choose its replacement from the original export folder. Check both paths in the confirmation dialog. To undo the installation, choose the installed archive and **Restore original**. Keep the `.lg-backup` file and the `.lg-installed` receipt beside it.
 
 
 The desktop app reuses verified archive patches from the same export folder or earlier timestamped folders with the same project name. It checks the source, translation rows, codec settings and output checksum. A changed archive is rebuilt as a whole. Keep the hidden `.linguagacha-patches` folder with its export. Moving the export can invalidate its receipts.
@@ -172,13 +196,13 @@ Close the game. Use your own verified export and a copy of the matching game ver
 
 Each command handles one archive. Installation checks the patch and original hashes, saves `.lg-backup` and `.lg-installed` beside the original, then replaces it atomically. Keep both sidecars. Uninstall restores the original and removes the sidecars after verification. If the game or backup changed, automatic restoration stops. Uninstall before installing a newer patch. Older exports without current receipts need regeneration. Loose scripts and standalone Siglus exports without receipts require manual installation.
 
-## 📅 Recent Updates
+## 📅 Recent Updates (Upstream)
 - 20261213 v0.149.0
   - Added format skills for `GALGAME` engines
-    - `Bruns` [#1218](../../issues/1218) `YU-RIS` [#1215](../../issues/1215)
-    - `Selene` [#1219](../../issues/1219) `Artemis` [#1221](../../issues/1221)
-  - Significantly improved timing accuracy for audio translations [#1214](../../issues/1214)
-  - Fixes and improvements [#1216](../../issues/1216) [#1220](../../issues/1220)
+    - `Bruns` [#1218](https://github.com/neavo/LinguaGacha/issues/1218) `YU-RIS` [#1215](https://github.com/neavo/LinguaGacha/issues/1215)
+    - `Selene` [#1219](https://github.com/neavo/LinguaGacha/issues/1219) `Artemis` [#1221](https://github.com/neavo/LinguaGacha/issues/1221)
+  - Significantly improved timing accuracy for audio translations [#1214](https://github.com/neavo/LinguaGacha/issues/1214)
+  - Fixes and improvements [#1216](https://github.com/neavo/LinguaGacha/issues/1216) [#1220](https://github.com/neavo/LinguaGacha/issues/1220)
 
 ## ❓ FAQ
 - Can I translate without `AGENT`\
