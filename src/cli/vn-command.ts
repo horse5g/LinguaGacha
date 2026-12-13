@@ -7,6 +7,7 @@ import { InvalidTermsError, review_files } from "../backend/file/visual-novel/re
 import { CLIUsageError } from "./cli-parser";
 
 const usage = [
+  "vn migrate <translated.lg> <updated.lg> <new.lg>",
   "vn compare <old-folder> <new-folder>",
   "vn snapshot <game-folder> <new.json>",
   "vn updates <snapshot.json> <game-folder>",
@@ -25,6 +26,16 @@ export async function run_vn(args: string[], app_root: string) {
   if (!command || args.includes("--help")) return usage;
   if (!input) throw new CLIUsageError(usage);
   const file = path.resolve(input);
+  if (
+    command === "migrate" &&
+    options.length === 2 &&
+    [input, ...options].every((value) => /\.lg$/iu.test(value))
+  ) {
+    const { migrateVn } = await import("../backend/file/visual-novel/migration");
+    return JSON.stringify(
+      await migrateVn(file, path.resolve(options[0]!), path.resolve(options[1]!)),
+    );
+  }
   if (
     ["compare", "snapshot", "updates", "font-patch", "bundle", "apply", "revert"].includes(command)
   ) {

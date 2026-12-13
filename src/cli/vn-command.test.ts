@@ -58,3 +58,58 @@ it("returns usage exit code 2 for invalid dictionaries before opening the projec
     );
   }
 });
+
+it("migrates only matching dialogue into a separate copy of the new release", async () => {
+  using tmp = fs.mkdtempDisposableSync(path.join(os.tmpdir(), "migrate-"));
+  const file = (name: string) => path.join(tmp.path, name + ".lg");
+  function project(name: string, rows: string[][]) {
+    const db = new Database(file(name));
+    try {
+      db.exec(
+        "CREATE TABLE assets(path TEXT,file_type TEXT);CREATE TABLE items(id INTEGER PRIMARY KEY,data TEXT);INSERT INTO assets VALUES('a.arc','ADVHD')",
+      );
+      for (const [src, dst] of rows)
+        db.prepare("INSERT INTO items(data) VALUES(?)").run(
+          JSON.stringify({
+            file_path: "a.arc",
+            tag: "main",
+            src,
+            dst,
+            status: dst ? "PROCESSED" : "NONE",
+            extra_field: { offset: name },
+          }),
+        );
+    } finally {
+      db.close();
+    }
+  }
+  project("old", [
+    ["A", "yes"],
+    ["B", "ok"],
+    ["B", "sure"],
+    ["C", "old"],
+  ]);
+  project("fresh", [
+    ["new", ""],
+    ["B", ""],
+    ["A", ""],
+    ["C", "custom"],
+  ]);
+  const before = fs.readFileSync(file("fresh"));
+  const args = ["migrate", file("old"), file("fresh"), file("copy")];
+  expect(JSON.parse(await run_vn(args, tmp.path))).toMatchObject({
+    migrated: 1,
+    preserved: 1,
+    review: [{ reason: "unmatched" }, { reason: "conflict" }],
+  });
+  expect(fs.readFileSync(file("fresh"))).toEqual(before);
+  await expect(run_vn(args, tmp.path)).rejects.toThrow();
+  const db = new Database(file("copy"));
+  try {
+    expect(
+      JSON.parse(String(db.prepare("SELECT data FROM items WHERE id=3").get()?.["data"])),
+    ).toMatchObject({ dst: "yes", status: "PROCESSED", extra_field: { offset: "fresh" } });
+  } finally {
+    db.close();
+  }
+});
