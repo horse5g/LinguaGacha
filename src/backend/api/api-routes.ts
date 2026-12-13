@@ -316,6 +316,9 @@ export function register_api_routes(context: ApiRouteContext): void {
     project(body).generation.generate_files(request_data(body)),
   );
 
+  context.postJson("/api/toolbox/vn/inspect", (body) => services.vnTools.inspect(body));
+  context.postJson("/api/toolbox/vn/review", (body) => services.vnTools.review(body));
+  context.postJson("/api/toolbox/vn/patch", (body) => services.vnTools.patch(body));
   context.postJson("/api/toolbox/game-font/inspect", (body) => services.gameFont.inspect(body));
   context.postJson("/api/toolbox/game-font/apply", (body) => services.gameFont.apply(body));
   context.postJson("/api/toolbox/translation-transfer/apply", (body) =>

@@ -1,3 +1,4 @@
+import type { GameInspection } from "../../../shared/vn-tools";
 import path from "node:path";
 import { default_native_fs as fs } from "../../../native/native-fs";
 import { FileFormatService } from "../file-format-service";
@@ -8,16 +9,20 @@ import { read_siglus_source } from "./siglus-source";
 import { scene_role } from "./review";
 import { open_xp3 } from "./xp3";
 
-export async function inspect_game(directory: string) {
+export async function inspect_game(
+  directory: string,
+  signal?: AbortSignal,
+): Promise<GameInspection> {
   const root = path.resolve(directory);
   const service = new FileFormatService(new GameDirectoryOperations(), { target_language: "EN" });
-  const files = [];
+  const files: GameInspection["files"] = [];
   const fonts: string[] = [];
   const pending = [root];
   const engines = new Set<string>();
   while (pending.length) {
     const folder = pending.pop()!;
     for (const entry of fs.read_dirents(folder)) {
+      signal?.throwIfAborted();
       const source_path = path.join(folder, entry.name);
       const file_path = path.relative(root, source_path);
       if (entry.isDirectory() && !entry.name.startsWith(".")) pending.push(source_path);
@@ -32,15 +37,18 @@ export async function inspect_game(directory: string) {
       const archive = archive_type(entry.name);
       const skipped: string[] = [];
       try {
-        const { content } = await service.prepare_source({
-          source_path,
-          file_path,
-          siglus_root: root,
-          source: { kind: "file" },
-        });
+        const { content } = await service.prepare_source(
+          {
+            source_path,
+            file_path,
+            siglus_root: root,
+            source: { kind: "file" },
+          },
+          signal,
+        );
         const { items } = archive
-          ? await convert_archive(archive, content, file_path, undefined, undefined, skipped)
-          : await service.parse_asset(file_path, content, type);
+          ? await convert_archive(archive, content, file_path, undefined, signal, skipped)
+          : await service.parse_asset(file_path, content, type, signal);
         const roles: Record<string, number> = {};
         for (const row of items) {
           const role = scene_role(row);
@@ -70,6 +78,7 @@ export async function inspect_game(directory: string) {
           }),
         });
       } catch (error) {
+        signal?.throwIfAborted();
         // Never include codec output or key material in a shareable compatibility report.
         const reason = error instanceof Error ? error.message : "";
         const issue = /ambiguous/i.test(reason)

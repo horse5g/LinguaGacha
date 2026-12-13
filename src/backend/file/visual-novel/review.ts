@@ -1,5 +1,8 @@
+import { default_native_fs as fs } from "../../../native/native-fs";
+import type { TranslationReview } from "../../../shared/vn-tools";
+import { font_coverage } from "./font-coverage";
 import type { Item } from "../../../domain/item";
-import { read_json_record } from "../../../domain/json";
+import { read_json_record, is_json_record } from "../../../domain/json";
 
 export function scene_role(item: Item) {
   const kind = read_json_record(item.extra_field)["kind"];
@@ -65,11 +68,22 @@ export function review_dialogue(
   return { processed, conflicts, terminology, missing_glyphs };
 }
 
-export async function review_project(
+export async function review_files(
   file: string,
-  coverage: ((code: number) => boolean) | undefined,
-  terms: [string, string][],
-) {
+  font?: string,
+  glossary?: string,
+): Promise<TranslationReview> {
+  const terms: [string, string][] = [];
+  if (glossary) {
+    const data: unknown = JSON.parse(fs.read_text_file(glossary));
+    if (!is_json_record(data)) throw new Error("Expected a JSON dictionary");
+    for (const [source, target] of Object.entries(data)) {
+      if (!source || typeof target !== "string" || !target)
+        throw new Error("Expected nonempty source and target terms");
+      terms.push([source, target]);
+    }
+  }
+  const coverage = font ? font_coverage(fs.read_file(font)) : undefined;
   const { read_vn_items } = await import("../../database/vn-review");
   return review_dialogue(read_vn_items(file), coverage, terms);
 }

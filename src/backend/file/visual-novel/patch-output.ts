@@ -185,6 +185,14 @@ function verify_game_file(file: string) {
 
 // Keep the original independently of the export folder. Atomic replacement is last,
 // so a failure while saving a backup cannot leave the game partially patched.
+export function install_selected_patch(fs: NativeFs, patch: string, game: string) {
+  for (let root = path.dirname(patch); ; root = path.dirname(root)) {
+    const file = path.relative(root, patch);
+    if (fs.exists(patch_paths(fs, root, file).receipt)) return install_patch(fs, root, file, game);
+    if (path.dirname(root) === root) throw new Error("Missing export receipt");
+  }
+}
+
 export function install_patch(fs: NativeFs, root: string, file: string, game: string) {
   verify_game_file(game);
   const { target, receipt, receipts } = patch_paths(fs, root, file);

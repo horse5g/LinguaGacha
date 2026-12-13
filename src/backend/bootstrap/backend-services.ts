@@ -19,6 +19,7 @@ import { ProjectKnowledgeService } from "../project/project-knowledge-service";
 import { GameDirectoryOperations } from "../file/shared/game/game-directory-operations";
 import { configure_python_parser } from "../file/renpy/python-syntax";
 import { GamePrepareWorker } from "../file/shared/game/prepare-worker";
+import { VnToolsService } from "../file/visual-novel/vn-tools-service";
 import { GameFontService } from "../file/game-font-service";
 import { configure_rgss_parser } from "../file/rpgmaker-rgss/ruby";
 import { configure_javascript_parser } from "../file/shared/javascript";
@@ -155,6 +156,7 @@ export class BackendServices<Agent extends ProjectAgentLifecycle = ProjectAgentL
   public readonly runtime: BackendRuntimeServices;
   public readonly lifecycle: ProjectLifecycleService;
   public readonly translationTransfer: ProjectTranslationTransferService;
+  public readonly vnTools: VnToolsService;
   public readonly gameFont: GameFontService;
   public readonly acp: AcpService;
   public readonly model: ModelService;
@@ -219,6 +221,7 @@ export class BackendServices<Agent extends ProjectAgentLifecycle = ProjectAgentL
       this.globalGate,
       () => [...this.projects.values()].map((project) => project.path),
     );
+    this.vnTools = new VnToolsService(this.game_directory_operations);
     this.gameFont = new GameFontService(
       this.game_directory_operations,
       this.game_prepare_worker.run,

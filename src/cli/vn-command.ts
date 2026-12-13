@@ -1,11 +1,9 @@
 import path from "node:path";
 import { default_native_fs as fs } from "../native/native-fs";
 import { resolve_app_resources } from "../native/app-resources";
-import { is_json_record } from "../domain/json";
 import { configure_scene_tools } from "../backend/file/visual-novel/scene-tools";
 import { install_patch, restore_patch } from "../backend/file/visual-novel/patch-output";
-import { font_coverage } from "../backend/file/visual-novel/font-coverage";
-import { review_project } from "../backend/file/visual-novel/review";
+import { review_files } from "../backend/file/visual-novel/review";
 import { CLIUsageError } from "./cli-parser";
 
 const usage = [
@@ -41,18 +39,7 @@ export async function run_vn(args: string[], app_root: string) {
       else if (options[i] === "--terms" && !glossary) glossary = value;
       else throw new CLIUsageError(usage);
     }
-    const terms: [string, string][] = [];
-    if (glossary) {
-      const data: unknown = JSON.parse(fs.read_text_file(glossary));
-      if (!is_json_record(data)) throw new CLIUsageError("Expected a JSON dictionary");
-      for (const [source, target] of Object.entries(data)) {
-        if (!source || typeof target !== "string" || !target)
-          throw new CLIUsageError("Expected nonempty source and target terms");
-        terms.push([source, target]);
-      }
-    }
-    const coverage = font ? font_coverage(fs.read_file(font)) : undefined;
-    return JSON.stringify(await review_project(file, coverage, terms), null, 2);
+    return JSON.stringify(await review_files(file, font, glossary), null, 2);
   }
   if (
     command === "install" &&
