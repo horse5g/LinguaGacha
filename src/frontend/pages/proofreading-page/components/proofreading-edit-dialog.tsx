@@ -43,6 +43,7 @@ import { read_item_translation_text_parts } from "@shared/item-text";
 import { compileLiteralPatterns } from "@shared/text/literal-matcher";
 
 type ProofreadingEditDialogProps = {
+  project: string;
   state: ProofreadingDialogState;
   item: ProofreadingItem | null;
   readonly: boolean;
@@ -603,6 +604,9 @@ export function ProofreadingEditDialog(props: ProofreadingEditDialogProps): JSX.
         >
           {item.dialogue && (
             <DialoguePreview
+              project={props.project}
+              engine={item.dialogue.engine}
+              disabled={pending}
               textbox={item.dialogue.textbox}
               speaker={translation_name || source_name}
               text={draft_item.dst || item.src}

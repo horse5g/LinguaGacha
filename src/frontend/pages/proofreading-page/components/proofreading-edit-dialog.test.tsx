@@ -1,6 +1,7 @@
 import { act, type ComponentProps, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { preferenceKey } from "../dialogue-boundary";
 import { ProofreadingEditDialog } from "@frontend/pages/proofreading-page/components/proofreading-edit-dialog";
 import type { ProofreadingItem } from "@shared/proofreading/proofreading-types";
 import type { ProofreadingDialogState } from "@frontend/pages/proofreading-page/proofreading-page-ui-types";
@@ -100,6 +101,8 @@ describe("ProofreadingEditDialog", () => {
 
   afterEach(async () => {
     if (root) await act(async () => root?.unmount());
+    localStorage.removeItem(preferenceKey("example.lg", "KIRIKIRI"));
+    vi.unstubAllGlobals();
     container?.remove();
     container = null;
     root = null;
@@ -115,6 +118,7 @@ describe("ProofreadingEditDialog", () => {
     await act(async () => {
       root?.render(
         <ProofreadingEditDialog
+          project="example.lg"
           state={make_state()}
           item={make_item()}
           readonly={false}
@@ -134,6 +138,123 @@ describe("ProofreadingEditDialog", () => {
     return document.querySelector<HTMLDivElement>('[role="dialog"]')!;
   }
 
+  const dialogue = { engine: "KIRIKIRI", scene: "intro.ks", label: "", target: "" };
+  const key = preferenceKey("example.lg", dialogue.engine);
+  async function clickBoundary(action: string) {
+    const button = Array.from(document.querySelectorAll("button")).find((element) =>
+      element.textContent?.includes("proofreading_page.boundary." + action),
+    );
+    expect(button, action).toBeDefined();
+    await act(async () => {
+      button!.click();
+    });
+  }
+
+  it("draws in game pixels, applies warnings only to this project and leaves the translation untouched", async () => {
+    const item = make_item({ dialogue });
+    const on_save = vi.fn(async () => {});
+    const dialog = await render_dialog({ item, on_save });
+    await clickBoundary("setup");
+    const stage = document.querySelector<HTMLElement>(".vn-stage")!;
+    vi.spyOn(stage, "getBoundingClientRect").mockReturnValue({
+      left: 0,
+      top: 0,
+      width: 640,
+      height: 360,
+    } as DOMRect);
+    Object.defineProperty(stage, "setPointerCapture", { value: vi.fn() });
+    async function pointer(type: string, clientX: number, clientY: number) {
+      const event = new MouseEvent(type, { bubbles: true, clientX, clientY });
+      Object.defineProperty(event, "pointerId", { value: 1 });
+      await act(async () => {
+        stage.dispatchEvent(event);
+      });
+    }
+    await pointer("pointerdown", 40, 40);
+    await pointer("pointermove", 340, 100);
+    await pointer("pointerup", 340, 100);
+    expect(stage.querySelector<HTMLElement>(".vn-draft")!.style.width).toBe("600px");
+    expect(localStorage.getItem(key)).toBeNull();
+    await clickBoundary("save");
+    expect(on_save).not.toHaveBeenCalled();
+    expect(document.querySelector(".vn-stage")).toBeNull();
+    expect(JSON.parse(localStorage.getItem(key)!)).toMatchObject({
+      region: { x: 80, y: 80, width: 600, height: 120 },
+    });
+    Object.defineProperty(dialog.querySelector(".vn-draft")!, "scrollHeight", { value: 121 });
+    await render_dialog({
+      item,
+      state: make_state({ draft_item: { dst: "Updated", name_dst: "" } }),
+    });
+    expect(dialog.textContent).toContain("proofreading_page.fields.dialogue_overflow");
+    const width = () => dialog.querySelector<HTMLElement>(".vn-draft")!.style.width;
+    await render_dialog({ item, project: "other.lg" });
+    expect(width()).toBe("");
+    await render_dialog({ item });
+    expect(width()).toBe("600px");
+    await clickBoundary("setup");
+    await clickBoundary("disable");
+    expect(width()).toBe("");
+  });
+
+  it("discards pending settings when the overlay is canceled", async () => {
+    const on_close = vi.fn();
+    const dialog = await render_dialog({ item: make_item({ dialogue }), on_close });
+    await clickBoundary("setup");
+    const popup = document.querySelector(".vn-calibration")!.closest('[role="dialog"]')!;
+    const cancel = Array.from(popup.querySelectorAll("button")).find((button) =>
+      button.textContent?.includes("app.action.cancel"),
+    )!;
+    await act(async () => {
+      cancel.click();
+    });
+    expect(document.querySelector(".vn-stage")).toBeNull();
+    expect(on_close).not.toHaveBeenCalled();
+    expect(localStorage.getItem(key)).toBeNull();
+    expect(dialog.querySelector<HTMLElement>(".vn-draft")!.style.width).toBe("");
+  });
+
+  it("scales a temporary screenshot and restores patch defaults", async () => {
+    const revoke = vi.fn();
+    vi.stubGlobal(
+      "URL",
+      class extends URL {
+        static override createObjectURL = () => "blob:preview";
+        static override revokeObjectURL = revoke;
+      },
+    );
+    const item = make_item({
+      dialogue: { ...dialogue, textbox: { width: 480, lines: 2, font_size: 20 } },
+    });
+    const dialog = await render_dialog({ item });
+    await clickBoundary("setup");
+    const input = document.querySelector<HTMLInputElement>('.vn-toolbar input[type="file"]')!;
+    Object.defineProperty(input, "files", {
+      value: [new File(["fixture"], "screen.png", { type: "image/png" })],
+    });
+    await act(async () => {
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    const img = document.querySelector<HTMLImageElement>(".vn-stage img")!;
+    Object.defineProperties(img, { naturalWidth: { value: 1920 }, naturalHeight: { value: 1080 } });
+    await act(async () => {
+      img.dispatchEvent(new Event("load"));
+    });
+    await clickBoundary("save");
+    expect(revoke).toHaveBeenCalledWith("blob:preview");
+    expect(JSON.parse(localStorage.getItem(key)!)).toMatchObject({
+      frame: { width: 1920, height: 1080 },
+    });
+    expect(localStorage.getItem(key)).not.toContain("screen.png");
+    await clickBoundary("setup");
+    await clickBoundary("disable");
+    expect(dialog.querySelector<HTMLElement>(".vn-draft")!.style.width).toBe("");
+    await clickBoundary("setup");
+    await clickBoundary("automatic");
+    expect(localStorage.getItem(key)).toBeNull();
+    expect(dialog.querySelector<HTMLElement>(".vn-draft")!.style.width).toBe("480px");
+  });
+
   it("only checks overflow for game-specific textboxes and clears stale warnings", async () => {
     const item = make_item({
       dialogue: { engine: "KIRIKIRI", scene: "intro.ks", label: "*home", target: "" },
@@ -144,7 +265,7 @@ describe("ProofreadingEditDialog", () => {
     expect(dialog.textContent).toContain("intro.ks | *home");
 
     let height = 80;
-    Object.defineProperty(box.firstElementChild, "scrollHeight", { get: () => height });
+    Object.defineProperty(box.querySelector(".vn-draft")!, "scrollHeight", { get: () => height });
     const draft = (dst: string, item_override = item) =>
       render_dialog({
         item: item_override,

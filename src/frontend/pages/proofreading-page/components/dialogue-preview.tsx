@@ -1,66 +1,132 @@
 import { type JSX, useLayoutEffect, useRef, useState } from "react";
+import { Scan } from "lucide-react";
 import { useI18n } from "@frontend/app/locale/locale-context";
+import { push_error_toast } from "@frontend/app/feedback/desktop-toast";
+import { AppButton } from "@frontend/widgets/app-button";
 import type { DialogueTextbox } from "@shared/proofreading/proofreading-types";
+import { parsePreference, patchRegion, preferenceKey, type Preference } from "../dialogue-boundary";
+import { BoundarySetup } from "./boundary-setup";
+import { useDialogueFit } from "./use-dialogue-fit";
 
-const preview_line_height = 1.5;
-
-export function DialoguePreview({
-  speaker,
-  text,
-  textbox,
-}: {
+type Props = {
   speaker: string;
   text: string;
   textbox: DialogueTextbox | undefined;
-}): JSX.Element {
+  project: string;
+  engine: string;
+  disabled: boolean;
+};
+
+export function DialoguePreview(props: Props): JSX.Element {
+  const id = preferenceKey(props.project, props.engine);
+  return <Preview key={id} {...props} storageKey={id} />;
+}
+
+function Preview({
+  speaker,
+  text,
+  textbox,
+  project,
+  engine,
+  storageKey,
+  disabled,
+}: Props & { storageKey: string }) {
   const { t } = useI18n();
+  const [preference, setPreference] = useState<Preference>(() => {
+    try {
+      return parsePreference(localStorage.getItem(storageKey));
+    } catch {
+      // Keep the preview available when local storage is blocked.
+      return null;
+    }
+  });
+  const [editing, setEditing] = useState(false);
   const viewport = useRef<HTMLDivElement>(null);
-  const content = useRef<HTMLDivElement>(null);
-  const [overflow, set_overflow] = useState(false);
+  const manual = preference && preference !== "off" ? preference : null;
+  const area = manual
+    ? { ...manual.region, font: manual.font, leading: manual.leading }
+    : preference !== "off" && textbox
+      ? patchRegion(textbox)
+      : undefined;
+  const fit = useDialogueFit(text, area);
+  const width = area?.width;
+  const [display, setDisplay] = useState({ scale: 1, height: 0 });
   useLayoutEffect(() => {
     const box = viewport.current;
-    const lines = content.current;
-    if (!box || !lines) return;
+    const content = fit.content.current;
+    if (!box || !content) return;
     box.scrollTop = 0;
     box.scrollLeft = 0;
-    if (!textbox) return;
-    const measure = () =>
-      set_overflow(
-        lines.scrollHeight > Math.round(textbox.lines * textbox.font_size * preview_line_height) ||
-          lines.scrollWidth > textbox.width,
+    // Scale for display only. Keep text layout in game pixels regardless of dialog width.
+    const resize = () => {
+      const scale = width && box.clientWidth ? Math.min(1, box.clientWidth / width) : 1;
+      const height = Math.ceil(content.scrollHeight * scale);
+      setDisplay((previous) =>
+        previous.height === height && previous.scale === scale ? previous : { scale, height },
       );
-    measure();
-    const observer = new ResizeObserver(measure);
+    };
+    resize();
+    const observer = new ResizeObserver(resize);
     observer.observe(box);
-    observer.observe(lines);
+    observer.observe(content);
     return () => observer.disconnect();
-  }, [text, textbox]);
+  }, [text, width, fit.content]);
+  function save(value: Preference) {
+    try {
+      if (value === null) localStorage.removeItem(storageKey);
+      else localStorage.setItem(storageKey, JSON.stringify(value));
+      setPreference(value);
+      setEditing(false);
+    } catch (error) {
+      push_error_toast(t("app.feedback.operation_failed"), error);
+    }
+  }
   return (
     <section className="proofreading-page__preview">
       <div className="proofreading-page__preview-heading">
         <span>{t("proofreading_page.fields.dialogue_preview")}</span>
         {speaker && <strong title={speaker}>{speaker}</strong>}
-        {textbox && (
+        {area && (
           <span role="status">
-            {overflow ? t("proofreading_page.fields.dialogue_overflow") : null}
+            {fit.overflow ? t("proofreading_page.fields.dialogue_overflow") : null}
           </span>
         )}
-      </div>
-      <div className="proofreading-page__preview-box" ref={viewport}>
-        <div
-          ref={content}
-          dir="auto"
-          style={
-            textbox && {
-              width: textbox.width,
-              fontSize: textbox.font_size,
-              lineHeight: preview_line_height,
-            }
-          }
+        <AppButton
+          className="vn-setup-trigger"
+          variant="secondary"
+          size="xs"
+          disabled={disabled || !project}
+          onClick={() => setEditing(true)}
         >
-          {text}
+          <Scan aria-hidden="true" />
+          {t("proofreading_page.boundary.setup")}
+        </AppButton>
+      </div>
+      <div className="proofreading-page__preview-box" ref={viewport} data-bounded={!!area}>
+        <div className="vn-preview-scale" style={area ? { height: display.height } : undefined}>
+          <div
+            ref={fit.content}
+            dir="auto"
+            className="vn-draft"
+            style={{ ...fit.style, transform: "scale(" + display.scale + ")" }}
+          >
+            {text}
+          </div>
         </div>
       </div>
+      {editing && (
+        <BoundarySetup
+          text={text}
+          speaker={speaker}
+          project={project}
+          engine={engine}
+          manual={manual}
+          textbox={textbox}
+          active={!!area}
+          onSave={save}
+          onClose={() => setEditing(false)}
+        />
+      )}
     </section>
   );
 }

@@ -692,11 +692,14 @@
 
 .proofreading-page__preview-heading {
   display: flex;
-  align-items: baseline;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 12px;
   font-size: var(--ui-font-size-13);
 }
-
+.vn-setup-trigger {
+  margin-inline-start: auto;
+}
 .proofreading-page__preview-heading strong {
   overflow: hidden;
   white-space: nowrap;
@@ -709,6 +712,12 @@
   color: color-mix(in srgb, var(--ui-warning) 65%, var(--background));
 }
 
+.proofreading-page__preview-box[data-bounded="true"] {
+  max-width: none;
+}
+.proofreading-page__preview-box[data-bounded="true"] .vn-preview-scale {
+  overflow: clip;
+}
 .proofreading-page__preview-box {
   max-width: 576px;
   height: 3lh;

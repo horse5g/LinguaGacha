@@ -179,6 +179,7 @@ export function ProofreadingPage(): JSX.Element {
       />
 
       <ProofreadingEditDialog
+        project={proofreading_page_state.settled_project_path}
         state={proofreading_page_state.dialog_state}
         item={proofreading_page_state.dialog_item}
         readonly={write_actions_disabled}
