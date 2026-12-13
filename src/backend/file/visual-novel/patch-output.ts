@@ -6,13 +6,13 @@ import type { Item } from "../../../domain/item";
 import { original_xp3 } from "./xp3";
 import { read_siglus_source } from "./siglus-source";
 
-function digest(value: string | Uint8Array) {
+export function digest(value: string | Uint8Array) {
   return createHash("sha256").update(value).digest("hex");
 }
 
 // Reused export directories may also contain user files. Only retire a patch
 // when its destination, source asset and current contents match our receipt.
-function patch_paths(fs: NativeFs, root: string, file: string) {
+export function patch_paths(fs: NativeFs, root: string, file: string) {
   const target = path.resolve(root, file);
   const receipts = path.join(root, ".linguagacha-patches");
   const receipt = path.join(receipts, digest(fs.to_identity_path(target)) + ".sha256");
@@ -156,7 +156,7 @@ export function reusable_patch(
   return false;
 }
 
-function check_target(fs: NativeFs, root: string, target: string, file: string) {
+export function check_target(fs: NativeFs, root: string, target: string, file: string) {
   const relative = path.relative(root, target);
   if (
     !relative ||
@@ -173,13 +173,16 @@ function check_target(fs: NativeFs, root: string, target: string, file: string) 
   }
 }
 
-function regular_file(fs: NativeFs, file: string) {
+export function regular_file(fs: NativeFs, file: string) {
   if (!fs.lstat(file).isFile()) throw new Error("Expected a regular file: " + file);
   return fs.read_file(file);
 }
 
-function verify_game_file(file: string) {
-  if (!/\.(?:int|arc|pfs(?:\.\d{3})?|xp3|pck)$/iu.test(file) || /[:]/u.test(path.basename(file)))
+export function verify_game_file(file: string) {
+  if (
+    !/\.(?:int|arc|pfs(?:\.\d{3})?|xp3|pck|ttf|otf)$/iu.test(file) ||
+    /[:]/u.test(path.basename(file))
+  )
     throw new Error("Expected a supported game archive");
 }
 
@@ -204,6 +207,17 @@ export function install_patch(fs: NativeFs, root: string, file: string, game: st
   )
     throw new Error("Mismatched archive or patch path");
   const [, expected, original] = regular_file(fs, receipt).toString().split(" ");
+  return install_verified(fs, game, target, expected!, original!);
+}
+
+export function install_verified(
+  fs: NativeFs,
+  game: string,
+  target: string,
+  expected: string,
+  original: string,
+) {
+  verify_game_file(game);
   const patch = regular_file(fs, target);
   const source = regular_file(fs, game);
   if (digest(patch) !== expected || digest(source) !== original)

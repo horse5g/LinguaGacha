@@ -7,6 +7,13 @@ import { InvalidTermsError, review_files } from "../backend/file/visual-novel/re
 import { CLIUsageError } from "./cli-parser";
 
 const usage = [
+  "vn compare <old-folder> <new-folder>",
+  "vn snapshot <game-folder> <new.json>",
+  "vn updates <snapshot.json> <game-folder>",
+  "vn font-patch <game-folder> <relative-font> <replacement> <export-folder>",
+  "vn bundle <export-folder> <new-folder> [previous-export]",
+  "vn apply <bundle> <game-folder>",
+  "vn revert <bundle> <game-folder>",
   "vn inspect <game-folder>",
   "vn review <project.lg> [--font <font.ttf|font.otf>] [--terms <terms.json>]",
   "vn install <export-folder> <relative-patch-path> <original-archive>",
@@ -18,6 +25,25 @@ export async function run_vn(args: string[], app_root: string) {
   if (!command || args.includes("--help")) return usage;
   if (!input) throw new CLIUsageError(usage);
   const file = path.resolve(input);
+  if (
+    ["compare", "snapshot", "updates", "font-patch", "bundle", "apply", "revert"].includes(command)
+  ) {
+    const kit = await import("../backend/file/visual-novel/patch-kit");
+    if (options.some((value) => !value)) throw new CLIUsageError(usage);
+    const paths = options.map((value) => path.resolve(value));
+    if (command === "font-patch" && options.length === 3)
+      return JSON.stringify(kit.fontPatch(file, options[0]!, paths[1]!, paths[2]!));
+    if (command === "bundle" && (paths.length === 1 || paths.length === 2))
+      return JSON.stringify(await kit.bundle(file, paths[0]!, paths[1]));
+    if (paths.length !== 1) throw new CLIUsageError(usage);
+    const other = paths[0]!;
+    if (command === "compare") return JSON.stringify(await kit.compareFolders(file, other));
+    if (command === "snapshot") return JSON.stringify(await kit.snapshot(file, other));
+    if (command === "updates") return JSON.stringify(await kit.updates(file, other));
+    if (command === "apply" || command === "revert")
+      return JSON.stringify(kit.applyBundle(file, other, command === "revert"));
+    throw new CLIUsageError(usage);
+  }
   if (command === "inspect" && !options.length) {
     const { app } = await import("electron");
     configure_scene_tools(
