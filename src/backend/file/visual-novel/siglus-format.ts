@@ -71,9 +71,12 @@ export async function convert_siglus(
     const result: Item[] = [];
     const messages: { message: string; record: TextRow }[] = [];
     const maps: TextRow[][] = [];
+    function read_map(dat: string): TextRow[] {
+      const csv = fs.read_file(path.join(cwd, dat + ".csv"));
+      return parse(csv, { bom: true, columns: true, skip_empty_lines: true }) as TextRow[];
+    }
     for (const scene of scenes) {
-      const csv = fs.read_file(path.join(cwd, scene.dat + ".csv"));
-      const rows = parse(csv, { bom: true, columns: true, skip_empty_lines: true }) as TextRow[];
+      const rows = read_map(scene.dat);
       maps.push(rows);
       for (const record of rows) {
         if (!columns.every((column) => Object.hasOwn(record, column)))
@@ -133,10 +136,32 @@ export async function convert_siglus(
       relative += dat.length;
       cursor = scene.end;
     }
-    return {
-      items: result,
-      changed: true,
-      bytes: Buffer.concat([...parts, source.subarray(cursor)]),
-    };
+    const output = Buffer.concat([...parts, source.subarray(cursor)]);
+    const verified = scene_directory(output);
+    if (verified.scenes.length !== scenes.length)
+      throw new Error("Siglus scene count changed: " + file);
+    for (const [i, scene] of verified.scenes.entries()) {
+      if (scene.name !== scenes[i]!.name) throw new Error("Siglus scene order changed: " + file);
+      await fs.write_file(path.join(cwd, scene.dat), output.subarray(scene.start, scene.end));
+      await fs.remove_async(path.join(cwd, scene.dat + ".csv"), { force: true, recursive: false });
+    }
+    await textmap();
+    for (const [i, scene] of verified.scenes.entries()) {
+      const actual = read_map(scene.dat);
+      const expected = maps[i]!;
+      if (
+        actual.length !== expected.length ||
+        expected.some((row, j) => {
+          const check = actual[j]!;
+          return (
+            row.index !== check.index ||
+            row.kind !== check.kind ||
+            decode_text(row.replacement) !== decode_text(check.original)
+          );
+        })
+      )
+        throw new Error("Siglus dialogue verification failed: " + file + " / " + scene.name);
+    }
+    return { items: result, changed: true, bytes: output };
   });
 }

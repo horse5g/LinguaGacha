@@ -492,6 +492,12 @@ it.each(["data.xp3", "z.xp3", "Rio.arc"])(
     const prepared = await service.prepare_source(entry);
     const result = await service.parse_asset(entry.file_path, prepared.content);
     expect(result.items.map((i) => i.src)).toEqual(xp3 ? ["Hello", "Left"] : ["Hello"]);
+    if (xp3)
+      expect(result.items[1]!.extra_field).toMatchObject({
+        label: "*start",
+        target: "*branch",
+        line: 1,
+      });
     if (!xp3) expect(result.items[0]!.name_src).toBe("Aya");
     const out = path.join(temp.path, "out");
     const context = {

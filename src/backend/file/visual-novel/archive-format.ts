@@ -194,11 +194,23 @@ export async function convert_archive(
       items,
       signal,
     );
-    return {
-      items: rows,
-      bytes: changes.size ? archive.rebuild(changes) : bytes,
-      changed: changes.size > 0,
-    };
+    if (!changes.size) return { items: rows, bytes, changed: false };
+    const output = archive.rebuild(changes);
+    // Reuse project settings without embedding private metadata in the game archive.
+    const verified = await open_xp3(output, archive.saved);
+    if (verified.members.length !== archive.members.length)
+      throw new Error("XP3 directory changed: " + file);
+    for (const [i, member] of archive.members.entries()) {
+      signal?.throwIfAborted();
+      const entry = verified.members[i]!;
+      const expected = changes.get(member);
+      if (
+        entry.name !== member.name ||
+        !(expected ? verified.extract(entry).equals(expected) : entry.raw.equals(member.raw))
+      )
+        throw new Error("XP3 verification failed: " + file + " / " + member.name);
+    }
+    return { items: rows, bytes: output, changed: true };
   }
   const index = directory(source, source.length, type);
   const { rows, changes } = await translate_members(
@@ -264,6 +276,31 @@ export async function convert_archive(
     cursor = m.offset + m.size;
   }
   source.copy(output, write, cursor);
+  const verified = directory(output, output.length, type);
+  if (verified.members.length !== index.members.length)
+    throw new Error("Archive directory changed: " + file);
+  for (const [i, member] of index.members.entries()) {
+    signal?.throwIfAborted();
+    const entry = verified.members[i]!;
+    const expected = changes.get(member);
+    const raw = output.subarray(entry.offset, entry.offset + entry.size);
+    if (entry.name !== member.name || entry.size !== (expected?.length ?? member.size))
+      throw new Error("Archive entry changed: " + file + " / " + member.name);
+    if (expected) {
+      const decoded = verified.cipher ? verified.cipher(raw) : transform(raw, verified.key);
+      if (!decoded.equals(expected))
+        throw new Error("Script verification failed: " + file + " / " + member.name);
+    } else if (index.key && verified.key) {
+      // Verify re-keyed media in place to avoid allocating a second copy of large assets.
+      for (let j = 0; j < raw.length; j++)
+        if (
+          (raw[j]! ^ verified.key[j % verified.key.length]!) !==
+          (source[member.offset + j]! ^ index.key[j % index.key.length]!)
+        )
+          throw new Error("PF8 asset verification failed: " + file + " / " + member.name);
+    } else if (!raw.equals(source.subarray(member.offset, member.offset + member.size)))
+      throw new Error("Asset verification failed: " + file + " / " + member.name);
+  }
   return { items: rows, bytes: output, changed: true };
 }
 
@@ -305,7 +342,11 @@ async function translate_members<T extends { name: string }>(
           row: rows.length,
           file_path: file,
           tag: member.name,
-          extra_field: { member: id, line: item.row },
+          extra_field: {
+            ...(is_json_record(item.extra_field) ? item.extra_field : {}),
+            member: id,
+            line: item.row,
+          },
         });
     if (scene.bytes !== data) changes.set(member, Buffer.from(scene.bytes));
   }

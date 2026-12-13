@@ -51,7 +51,7 @@ function open_text(raw: Buffer) {
   };
 }
 
-export function convert_kag(bytes: Uint8Array, file: string, items?: readonly Item[]) {
+function parse_kag(bytes: Uint8Array, file: string) {
   const { plain: raw, encode } = open_text(Buffer.from(bytes));
   const encoding =
     raw[0] === 255 && raw[1] === 254
@@ -64,12 +64,29 @@ export function convert_kag(bytes: Uint8Array, file: string, items?: readonly It
   const text = iconv.decode(raw, encoding, { stripBOM: false });
   if (text.includes("\0") || !iconv.encode(text, encoding).equals(raw))
     throw new Error("Unsupported KAG encoding: " + file);
-  const records: { message: string; start: number; end: number }[] = [];
+  const records: { message: string; start: number; end: number; label: string; target: string }[] =
+    [];
+  let label = "";
+  let target = "";
+  function track_link(command: string) {
+    if (/^endlink(?:\s|$)/iu.test(command)) target = "";
+    if (!/^link\s/iu.test(command)) return;
+    // Only literal local targets are safe to resolve without executing game expressions.
+    target = "";
+    if (/\sstorage\s*=/iu.test(command)) return;
+    const match = /\starget\s*=\s*(?:"(\*[^"]+)"|'(\*[^']+)'|(\*[^\s'"]+))(?=\s|$)/iu.exec(command);
+    if (match) target = match[1] ?? match[2] ?? match[3] ?? "";
+  }
   let block = "";
   for (const line of text.matchAll(/[^\r\n]+/gu)) {
     const value = line[0].trim();
+    if (!block && value.startsWith("*")) {
+      label = value.split("|")[0]!.trim();
+      target = "";
+    }
     if (!value || /^[;*]/u.test(value)) continue;
     if (value.startsWith("@")) {
+      if (!block) track_link(value.slice(1));
       const tag = value.slice(1).split(/\s/u)[0]!.toLowerCase();
       if (block) {
         if (tag === block) block = "";
@@ -83,6 +100,7 @@ export function convert_kag(bytes: Uint8Array, file: string, items?: readonly It
       const part = token[0];
       if (part.startsWith("[")) {
         if (part === "[") break;
+        if (!block) track_link(part.slice(1, -1));
         const tag = part.slice(1, -1).split(/\s/u)[0]!.toLowerCase();
         if (block) {
           if (tag === block) block = "";
@@ -94,11 +112,22 @@ export function convert_kag(bytes: Uint8Array, file: string, items?: readonly It
       const message = part.trim();
       if (!message) continue;
       const start = line.index + token.index + part.indexOf(message);
-      records.push({ message, start, end: start + message.length });
+      records.push({ message, start, end: start + message.length, label, target });
     }
   }
-  const original = records.map(({ message }, row) =>
-    create_item({ file_type: "KIRIKIRI", file_path: file, src: message, row }),
+  return { records, text, encoding, encode };
+}
+
+export function convert_kag(bytes: Uint8Array, file: string, items?: readonly Item[]) {
+  const { records, text, encoding, encode } = parse_kag(bytes, file);
+  const original = records.map(({ message, label, target }, row) =>
+    create_item({
+      file_type: "KIRIKIRI",
+      file_path: file,
+      src: message,
+      row,
+      ...(label || target ? { extra_field: { label, target } } : {}),
+    }),
   );
   if (items) write_message_records(records, items, file);
   let cursor = 0;
@@ -113,8 +142,18 @@ export function convert_kag(bytes: Uint8Array, file: string, items?: readonly It
     out.push(text.slice(cursor, start), message);
     cursor = end;
   }
-  return {
-    items: original,
-    bytes: cursor ? encode(iconv.encode(out.join("") + text.slice(cursor), encoding)) : bytes,
-  };
+  if (!cursor) return { items: original, bytes };
+  const output = encode(iconv.encode(out.join("") + text.slice(cursor), encoding));
+  const checked = parse_kag(output, file).records;
+  if (
+    checked.length !== records.length ||
+    records.some(
+      (record, i) =>
+        record.message !== checked[i]!.message ||
+        record.label !== checked[i]!.label ||
+        record.target !== checked[i]!.target,
+    )
+  )
+    throw new Error("KAG dialogue verification failed: " + file);
+  return { items: original, bytes: output };
 }

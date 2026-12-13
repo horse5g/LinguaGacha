@@ -4,7 +4,7 @@ import { write_message_records } from "../shared/message-records";
 
 // The codec can report no messages for short, dialogue-only WS2 streams.
 // Only rewrite a completely understood sequence. Scripts with jumps need the full disassembler.
-export function try_dialogue_ws2(bytes: Uint8Array, file: string, items?: readonly Item[]) {
+function parse_ws2(bytes: Uint8Array) {
   const plain = Buffer.from(bytes);
   for (let i = 0; i < plain.length; i++) plain[i] = (plain[i]! >>> 2) | (plain[i]! << 6);
   const records: { name: string; message: string; prefix: string; middle: Buffer; tail: Buffer }[] =
@@ -45,6 +45,12 @@ export function try_dialogue_ws2(bytes: Uint8Array, file: string, items?: readon
     });
   }
   if (!records.length) return;
+  return records;
+}
+
+export function try_dialogue_ws2(bytes: Uint8Array, file: string, items?: readonly Item[]) {
+  const records = parse_ws2(bytes);
+  if (!records) return;
   const original = records.map((record, row) =>
     create_item({
       file_type: "ADVHD",
@@ -77,5 +83,13 @@ export function try_dialogue_ws2(bytes: Uint8Array, file: string, items?: readon
       r.tail,
     ]),
   );
-  return { items: original, bytes: output.map((byte) => (byte << 2) | (byte >>> 6)) };
+  const patched = output.map((byte) => (byte << 2) | (byte >>> 6));
+  const checked = parse_ws2(patched);
+  if (
+    !checked ||
+    checked.length !== messages.length ||
+    messages.some((row, i) => row.name !== checked[i]!.name || row.message !== checked[i]!.message)
+  )
+    throw new Error("WS2 dialogue verification failed: " + file);
+  return { items: original, bytes: patched };
 }

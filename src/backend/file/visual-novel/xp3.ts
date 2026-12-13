@@ -204,8 +204,7 @@ export async function prepare_xp3(
   return Buffer.concat([preparedMagic, encode_filter(filter!), source]);
 }
 
-export async function open_xp3(source: Buffer) {
-  let saved: Filter | undefined;
+export async function open_xp3(source: Buffer, saved?: Filter) {
   if (source.subarray(0, preparedMagic.length).equals(preparedMagic)) {
     const code = source.readUInt16LE(preparedMagic.length);
     if (code > 257) throw new Error("Invalid saved XP3 filter");
@@ -299,5 +298,5 @@ export async function open_xp3(source: Buffer) {
     output.writeBigUInt64LE(BigInt(offset), 11);
     return output;
   }
-  return { members, extract, rebuild, read_entry };
+  return { members, extract, rebuild, read_entry, saved };
 }
