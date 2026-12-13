@@ -1,3 +1,5 @@
+import { write_patch } from "./visual-novel/patch-output";
+import { prepare_xp3 } from "./visual-novel/xp3";
 import { prepare_siglus_source } from "./visual-novel/siglus-source";
 import { archive_type, convert_archive } from "./visual-novel/archive-format";
 import { convert_siglus } from "./visual-novel/siglus-format";
@@ -159,7 +161,7 @@ export class FileFormatService {
         file_type: type,
         items: (await convert_siglus(content, file_path, undefined, signal)).items,
       };
-    if (type === "CATSYSTEM2" || type === "ARTEMIS")
+    if (type === "CATSYSTEM2" || type === "ARTEMIS" || type === "KIRIKIRI" || type === "ADVHD")
       return {
         file_type: type,
         items: (
@@ -382,9 +384,12 @@ export class FileFormatService {
       return { ...captured, directory_changed, diagnostics };
     }
     const original = this.native_fs.read_file(entry.source_path);
+    const xp3 =
+      archive_type(entry.source_path) === "KIRIKIRI" && archive_type(file_path) === "KIRIKIRI";
     if (
-      path.basename(entry.source_path).toLowerCase() === "scene.pck" &&
-      source_file_type(file_path) === "SIGLUS"
+      xp3 ||
+      (path.basename(entry.source_path).toLowerCase() === "scene.pck" &&
+        source_file_type(file_path) === "SIGLUS")
     ) {
       // Import confirmation retains the relative project path but may rediscover the physical file alone.
       let root = path.dirname(path.resolve(entry.source_path));
@@ -395,7 +400,7 @@ export class FileFormatService {
         i--
       )
         root = path.dirname(root);
-      const content = await prepare_siglus_source(
+      const content = await (xp3 ? prepare_xp3 : prepare_siglus_source)(
         original,
         entry.source_path,
         entry.siglus_root ?? root,
@@ -432,7 +437,7 @@ export class FileFormatService {
     await this.write_subtitles(items, context);
     await this.kvjson.write_to_path(items, paths, asset_reader);
     await this.write_messagejson(items, context);
-    for (const type of ["CATSYSTEM2", "ARTEMIS", "SIGLUS"] as const) {
+    for (const type of ["CATSYSTEM2", "ARTEMIS", "KIRIKIRI", "ADVHD", "SIGLUS"] as const) {
       const groups = group_items(items, type);
       for (const file of context.source_files) {
         if (file.file_type !== type) continue;
@@ -442,18 +447,29 @@ export class FileFormatService {
         const group = groups.get(file.path) ?? [];
         if (type !== "SIGLUS" && archive_type(file.path)) {
           const archive = await convert_archive(type, bytes, file.path, group);
-          if (archive.changed)
-            await this.native_fs.write_file(
-              path.join(paths.translated_path, file.path),
-              archive.bytes,
-            );
+          write_patch(
+            this.native_fs,
+            paths.translated_path,
+            file.path,
+            bytes,
+            archive.changed ? archive.bytes : undefined,
+          );
           continue;
         }
         const output =
           type === "SIGLUS"
             ? await convert_siglus(bytes, file.path, group)
             : await convert_scene(type, bytes, file.path, group);
-        if ("changed" in output && !output.changed && path.dirname(file.path) !== ".") continue;
+        if ("changed" in output && path.dirname(file.path) !== ".") {
+          write_patch(
+            this.native_fs,
+            paths.translated_path,
+            file.path,
+            bytes,
+            output.changed ? output.bytes : undefined,
+          );
+          continue;
+        }
         await this.native_fs.write_file(
           path.join(paths.translated_path, file.path),
           Buffer.from(output.bytes),

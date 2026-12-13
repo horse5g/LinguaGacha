@@ -1,3 +1,4 @@
+import { contains_xp3, open_xp3, xp3_script } from "./xp3";
 import { kif_cipher } from "./kif-cipher";
 import { createHash } from "node:crypto";
 import type { Item } from "../../../domain/item";
@@ -14,6 +15,8 @@ type Directory = {
 };
 
 export function archive_type(file: string): SceneType | undefined {
+  if (/\.xp3$/iu.test(file)) return "KIRIKIRI";
+  if (/\.arc$/iu.test(file)) return "ADVHD";
   if (/\.int$/iu.test(file)) return "CATSYSTEM2";
   if (/\.pfs(?:\.\d{3})?$/iu.test(file)) return "ARTEMIS";
   return undefined;
@@ -23,6 +26,28 @@ function directory(bytes: Buffer, length: number, type: SceneType): Directory {
   const word = (at: number) => bytes.readUInt32LE(at);
   function member(name: string, field: number): Member {
     return { name, field, offset: word(field), size: word(field + 4) };
+  }
+  if (type === "ADVHD") {
+    const count = word(0),
+      end = 8 + word(4);
+    if (end > length || end > bytes.length || !count || count > word(4) / 12)
+      throw new RangeError("Invalid AdvHD directory");
+    const members: Member[] = [];
+    let pos = 8;
+    for (let i = 0; i < count; i++) {
+      const field = pos,
+        size = word(pos),
+        offset = end + word(pos + 4);
+      const start = pos + 8;
+      pos = start;
+      while (pos + 2 <= end && bytes.readUInt16LE(pos) !== 0) pos += 2;
+      if (pos === start || pos + 2 > end || offset + size > length)
+        throw new RangeError("Invalid AdvHD member");
+      members.push({ name: bytes.toString("utf16le", start, pos), field, offset, size });
+      pos += 2;
+    }
+    if (pos !== end) throw new RangeError("Invalid AdvHD index length");
+    return { members, end };
   }
   const magic = bytes.toString("latin1", 0, 4);
   if (type === "CATSYSTEM2") {
@@ -94,7 +119,9 @@ function transform(data: Buffer, key?: Buffer) {
   for (let i = 0; i < result.length; i++) result[i] = result[i]! ^ key[i % key.length]!;
   return result;
 }
-function is_script(member: Member, type: SceneType) {
+function is_script(member: { name: string }, type: SceneType) {
+  if (type === "KIRIKIRI") return xp3_script(member.name);
+  if (type === "ADVHD") return /\.ws2$/iu.test(member.name);
   if (type === "CATSYSTEM2") return /\.cst$/iu.test(member.name);
   return (
     /\.(?:ast|asb|artemis\.txt)$/iu.test(member.name) ||
@@ -109,8 +136,23 @@ export async function contains_scene_scripts(
   type: SceneType,
   signal?: AbortSignal,
 ) {
+  if (type === "KIRIKIRI") return contains_xp3(file, fs, signal);
   const head = fs.read_prefix(file, 20);
   const length = fs.stat(file).size;
+  if (type === "ADVHD") {
+    // ARC is shared by unrelated engines. Require a complete WillPlus directory.
+    if (head.length < 8) return false;
+    const end = 8 + head.readUInt32LE(4);
+    if (end > length || end > 64 * 1024 * 1024 || head.readUInt32LE(0) > (end - 8) / 12)
+      return false;
+    const data = fs.read_prefix(file, end);
+    try {
+      return directory(data, length, type).members.some((m) => is_script(m, type));
+    } catch (error) {
+      if (error instanceof RangeError) return false;
+      throw error;
+    }
+  }
   if (type === "CATSYSTEM2" && head.toString("latin1", 0, 4) !== "KIF\0") return false;
   if (type === "ARTEMIS" && !/^pf[268]/u.test(head.toString("latin1", 0, 3))) return false;
   const size = type === "ARTEMIS" ? 7 + head.readUInt32LE(3) : 8 + head.readUInt32LE(4) * 72;
@@ -142,44 +184,39 @@ export async function convert_archive(
   signal?: AbortSignal,
 ) {
   const source = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (type === "KIRIKIRI") {
+    const archive = await open_xp3(source);
+    const { rows, changes } = await translate_members(
+      archive.members,
+      archive.extract,
+      type,
+      file,
+      items,
+      signal,
+    );
+    return {
+      items: rows,
+      bytes: changes.size ? archive.rebuild(changes) : bytes,
+      changed: changes.size > 0,
+    };
+  }
   const index = directory(source, source.length, type);
-  const rows: Item[] = [];
-  const changes = new Map<Member, Buffer>();
-  const groups = new Map<number, Item[]>();
-  for (const item of items ?? []) {
-    const location = item.extra_field;
-    if (
-      !is_json_record(location) ||
-      typeof location.member !== "number" ||
-      typeof location.line !== "number" ||
-      index.members[location.member]?.name !== item.tag
-    )
-      throw new Error("Archive member location changed: " + file);
-    const group = groups.get(location.member) ?? [];
-    group.push({ ...item, row: location.line });
-    groups.set(location.member, group);
-  }
-  for (const [id, member] of index.members.entries()) {
-    signal?.throwIfAborted();
-    if (!is_script(member, type) || (items && !groups.has(id))) continue;
-    const raw = source.subarray(member.offset, member.offset + member.size);
-    if (index.cipher && index.cipher(raw.subarray(0, 8)).toString("latin1") !== "CatScene")
-      continue;
-    const data = index.cipher ? index.cipher(raw) : transform(raw, index.key);
-    const scene = await convert_scene(type, data, member.name, groups.get(id), signal);
-    groups.delete(id);
-    if (!items)
-      for (const item of scene.items)
-        rows.push({
-          ...item,
-          row: rows.length,
-          file_path: file,
-          tag: member.name,
-          extra_field: { member: id, line: item.row },
-        });
-    if (scene.bytes !== data) changes.set(member, Buffer.from(scene.bytes));
-  }
-  if (groups.size) throw new Error("Archive row targets a non-script member: " + file);
+  const { rows, changes } = await translate_members(
+    index.members,
+    (member) => {
+      const raw = source.subarray(member.offset, member.offset + member.size);
+      if (
+        index.cipher &&
+        (raw.length < 8 || index.cipher(raw.subarray(0, 8)).toString("latin1") !== "CatScene")
+      )
+        return undefined;
+      return index.cipher ? index.cipher(raw) : transform(raw, index.key);
+    },
+    type,
+    file,
+    items,
+    signal,
+  );
   if (!changes.size) return { items: rows, bytes, changed: false };
   // Keep directory records, unknown fields, padding and trailer intact. Physical and directory order may differ.
   const header = Buffer.from(source.subarray(0, index.end));
@@ -190,8 +227,13 @@ export async function convert_archive(
     if (m.offset < cursor) throw new Error("Overlapping archive members: " + file);
     next += m.offset - cursor;
     const size = changes.get(m)?.length ?? m.size;
-    header.writeUInt32LE(next, m.field);
-    header.writeUInt32LE(size, m.field + 4);
+    if (type === "ADVHD") {
+      header.writeUInt32LE(size, m.field);
+      header.writeUInt32LE(next - index.end, m.field + 4);
+    } else {
+      header.writeUInt32LE(next, m.field);
+      header.writeUInt32LE(size, m.field + 4);
+    }
     if (index.cipher) {
       const slot = (m.field - 72) / 72;
       const pair = index.cipher(header.subarray(m.field, m.field + 8), true);
@@ -223,4 +265,50 @@ export async function convert_archive(
   }
   source.copy(output, write, cursor);
   return { items: rows, bytes: output, changed: true };
+}
+
+async function translate_members<T extends { name: string }>(
+  members: T[],
+  extract: (member: T) => Buffer | undefined,
+  type: SceneType,
+  file: string,
+  items?: readonly Item[],
+  signal?: AbortSignal,
+) {
+  const rows: Item[] = [];
+  const changes = new Map<T, Buffer>();
+  const groups = new Map<number, Item[]>();
+  for (const item of items ?? []) {
+    const location = item.extra_field;
+    if (
+      !is_json_record(location) ||
+      typeof location.member !== "number" ||
+      typeof location.line !== "number" ||
+      members[location.member]?.name !== item.tag
+    )
+      throw new Error("Archive member location changed: " + file);
+    const group = groups.get(location.member) ?? [];
+    group.push({ ...item, row: location.line });
+    groups.set(location.member, group);
+  }
+  for (const [id, member] of members.entries()) {
+    signal?.throwIfAborted();
+    if (!is_script(member, type) || (items && !groups.has(id))) continue;
+    const data = extract(member);
+    if (!data) continue;
+    const scene = await convert_scene(type, data, member.name, groups.get(id), signal);
+    groups.delete(id);
+    if (!items)
+      for (const item of scene.items)
+        rows.push({
+          ...item,
+          row: rows.length,
+          file_path: file,
+          tag: member.name,
+          extra_field: { member: id, line: item.row },
+        });
+    if (scene.bytes !== data) changes.set(member, Buffer.from(scene.bytes));
+  }
+  if (groups.size) throw new Error("Archive row targets a non-script member: " + file);
+  return { rows, changes };
 }

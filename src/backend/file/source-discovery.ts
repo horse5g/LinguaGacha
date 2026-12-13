@@ -29,6 +29,9 @@ const SOURCE_FILE_TYPES: ReadonlyMap<string, ItemFileType | null> = new Map([
   [".vtt", "VTT"],
   [".lrc", "LRC"],
   [".epub", "EPUB"],
+  [".ks", "KIRIKIRI"],
+  [".scn", "KIRIKIRI"],
+  [".ws2", "ADVHD"],
   [".cst", "CATSYSTEM2"],
   [".ast", "ARTEMIS"],
   [".asb", "ARTEMIS"],
@@ -150,7 +153,8 @@ function find_siglus_packs(root: string, fs: NativeFs, explicit: boolean, signal
           is_siglus_header(fs.read_prefix(path.join(root, child.name), 92)))),
   );
   const packs: string[] = [];
-  if (!marker) return packs;
+  const siblings: string[] = [];
+  if (!marker) return { packs, siblings };
   function visit(dir: string) {
     signal?.throwIfAborted();
     for (const child of fs.read_dirents(dir).sort((a, b) => a.name.localeCompare(b.name))) {
@@ -162,10 +166,22 @@ function find_siglus_packs(root: string, fs: NativeFs, explicit: boolean, signal
         is_siglus_header(fs.read_prefix(full, 92))
       )
         packs.push(full);
+      else if (child.isFile() && is_scene_file(full)) siblings.push(full);
     }
   }
   visit(root);
-  return packs;
+  return { packs, siblings };
+}
+
+function is_scene_file(file: string) {
+  const type = source_file_type(file);
+  return (
+    type === "KIRIKIRI" ||
+    type === "ADVHD" ||
+    type === "CATSYSTEM2" ||
+    type === "ARTEMIS" ||
+    type === "RENPY_RPY"
+  );
 }
 
 /** 递归发现保留具体身份；单个坏来源不会阻断其他输入或目录中的兄弟来源。 */
@@ -200,7 +216,7 @@ export async function discover_sources(
     visited.add(key);
     try {
       if (fs.exists(source_path) && fs.stat(source_path).isDirectory()) {
-        const packs = find_siglus_packs(source_path, fs, explicit, signal);
+        const { packs, siblings } = find_siglus_packs(source_path, fs, explicit, signal);
         if (packs.length) {
           for (const pack of packs) {
             const identity = fs.to_identity_path(pack);
@@ -215,6 +231,7 @@ export async function discover_sources(
               from_container: true,
             });
           }
+          for (const sibling of siblings) await visit(sibling, source_root);
           return;
         }
       }
@@ -246,6 +263,10 @@ export async function discover_sources(
       }
       if (entry.source.kind === "file") {
         if (source_file_type(source_path) === undefined) return;
+        if (!explicit && /\.scn$/iu.test(source_path)) {
+          const magic = fs.read_prefix(source_path, 4).toString("latin1");
+          if (magic !== "PSB\0" && magic !== "mdf\0") return;
+        }
         const archive = archive_type(source_path);
         if (
           !explicit &&
@@ -273,14 +294,12 @@ export async function discover_sources(
     // A selected installation contains configuration TXT/JSON and launchers alongside the game data.
     // Limit this folder to its VN sources once a script-bearing archive identifies the installation.
     const batch = entries.slice(first);
-    const engines = new Set(
-      batch.flatMap((entry) => {
-        const type = archive_type(entry.source_path);
-        return entry.from_container && entry.source.kind === "file" && type ? [type] : [];
-      }),
+    const hasArchive = batch.some(
+      (entry) =>
+        entry.from_container && entry.source.kind === "file" && archive_type(entry.source_path),
     );
     if (
-      engines.size &&
+      hasArchive &&
       !batch.some((entry) => entry.source.kind === "game") &&
       fs.read_dirents(source).some((child) => child.isFile() && /\.exe$/iu.test(child.name))
     ) {
@@ -289,7 +308,8 @@ export async function discover_sources(
         const type = source_file_type(entry.source_path);
         if (
           entry.source.kind === "failure" ||
-          ((type === "CATSYSTEM2" || type === "ARTEMIS") && engines.has(type))
+          type === "SIGLUS" ||
+          is_scene_file(entry.source_path)
         )
           entries.push(entry);
         else visited.delete(fs.to_identity_path(entry.source_path)); // An explicit sibling input still owns its file.

@@ -23,6 +23,8 @@ export const ITEM_FILE_TYPES = [
   "WOLFRPG",
   "CATSYSTEM2",
   "ARTEMIS",
+  "KIRIKIRI",
+  "ADVHD",
   "SIGLUS",
   "RENPY_RPY",
   "RENPY",
