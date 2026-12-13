@@ -31,6 +31,7 @@ Ao importar a pasta, o aplicativo procura perfis e chaves do SiglusEngine, recon
 
 **Baú de tesouros → Ferramentas de visual novel** · `cli.exe vn --help`
 
+- Detecte a caixa de diálogo, visualize fontes locais e verifique o texto excedente no projeto inteiro. [Compare versões, migre traduções e crie pacotes incrementais para Windows](README_EN.md#game-updates-and-patch-bundles).
 - Verifique a compatibilidade antes de traduzir. Em um projeto salvo, procure inconsistências em nomes e falas, compare termos com um dicionário JSON e confira se a fonte escolhida contém os caracteres usados.
 - Veja as falas em contexto e siga links estáticos do KAG entre roteiros. Os avisos de texto excedente ficam desativados por padrão. Um patch específico do jogo pode fornecer as medidas da caixa de diálogo. Você também pode usar **Definir área de texto** para marcar a área das falas em uma captura de tela.
 - A exportação verifica os roteiros alterados e pode reutilizar pacotes já verificados. Instale um pacote por vez ou restaure o backup. Teste em uma cópia do jogo. O suporte à criptografia varia conforme a versão do jogo.

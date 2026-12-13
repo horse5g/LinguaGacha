@@ -31,6 +31,7 @@ Folder import checks for SiglusEngine profiles and keys, recognizes KAG SimpleCr
 
 **Treasure Box → Visual Novel Tools** · `cli.exe vn --help`
 
+- Detect a textbox, preview local fonts and scan the whole project for overflow. [Compare releases, migrate translations and build incremental Windows patch bundles](#game-updates-and-patch-bundles).
 - Inspect the game before translating. Review a saved project for inconsistent names and dialogue, check terms against a JSON dictionary, or find missing characters in a selected font.
 - In **Proofreading**, preview dialogue in context and follow KAG choices with explicit targets across scripts. Overflow warnings are off by default. A game-specific patch can provide textbox settings, or you can choose **Set text boundary** and trace the dialogue area on a screenshot.
 - When you export, LinguaGacha checks changed scripts and can reuse verified archives. Install one archive at a time and restore its backup from the same tool. Test on a copy of the game. Encryption support varies by release.
@@ -161,7 +162,10 @@ Codec versions and supported variants are documented upstream. [msg-tool v0.4.0-
    - Use the sample or choose **Load screenshot** with a full frame from the game. Choose **Hide draft** to see the original lettering. Drag from outside the outline to draw a new rectangle around the usable text area. Leave out the speaker name, margins and advance icon.
    - Drag inside to move the rectangle or use the lower-right corner to resize it. Adjust the position, dimensions, font size and line height in pixels. Choose **Show draft** if hidden. A red outline flags overflow.
    - **Save boundary** stores the measurements locally for this project path and engine. The screenshot is temporary. **Turn off warnings** clears the manual boundary and disables warnings. **Use patch defaults** restores the game's settings when available.
-   - The preview estimates wrapping with the app's fonts. It leaves the translation unchanged. Verify the result in game, especially for custom fonts and control codes.
+   - **Detect textbox** looks for a wide panel in the lower part of a screenshot. Check its suggested margins before saving. Transparent, vertical and full-screen layouts may need manual adjustment. Changing screen width or height scales the region, and changing height also scales the font and line spacing.
+   - Choose **Find fonts in game folder** and select a folder. A single loose TTF or OTF loads automatically. With multiple candidates, select the one used by the game. Save the boundary to keep the font active for this session. Re-select it after restarting the app.
+   - **Scan project** checks completed, saved VN translations across all supported engines, including filtered-out rows. Save your edits first. Rows without an enabled boundary count as skipped. The report tests smaller font sizes down to half size and checks whether a shorter translation from the same engine, source, speaker and row kind fits. Review each suggestion in context.
+   - The preview estimates wrapping using the selected font or the app font. It leaves the translation unchanged. Verify the result in game, especially for custom fonts and control codes.
 3. Open **Context** to compare up to ten nonempty rows on each side within the same scene. Use the pencil to edit a nearby line. For KAG, context also stops at labels. **Follow choice** opens the first dialogue under a literal local target such as `[link target="*left"]Left[endlink]`. Re-import older KAG scripts to collect labels and links. Literal links such as `[link storage="route/left.ks" target="*start"]` also work between imported scripts relative to the current script in the same XP3 or loose folder tree. Match path spelling and case. Dynamic targets and compiled route logic are outside this view.
 4. Generate translated files. Each changed script is read back before writing. Rebuilt KIF, PFS, ARC and XP3 archives are checked for directory and script changes. Siglus packs are decoded again to compare scene order, string indices, kinds and text. A failed check stops that file from being written. Check the reported file, correct the draft and regenerate. Earlier output may still exist.
 5. Back up the originals and try the patch in a copy of the game. Check fonts, choices and scene transitions in play.
@@ -199,6 +203,48 @@ Close the game. Use your own verified export and a copy of the matching game ver
 ```
 
 Each command handles one archive. Installation checks the patch and original hashes, saves `.lg-backup` and `.lg-installed` beside the original, then replaces it atomically. Keep both sidecars. Uninstall restores the original and removes the sidecars after verification. If the game or backup changed, automatic restoration stops. Uninstall before installing a newer patch. Older exports without current receipts need regeneration. Loose scripts and standalone Siglus exports without receipts require manual installation.
+
+### Game updates and patch bundles
+
+Run the following commands from the Windows app directory. Use a test copy and close the game before patching. These operations are local. The CLI reports JSON.
+
+#### Detect an update and carry translations forward
+
+```powershell
+.\cli.exe vn snapshot "D:\Games\Example" before.json
+# After updating the unpatched game
+.\cli.exe vn updates before.json "D:\Games\Example"
+.\cli.exe vn migrate old.lg freshly-imported.lg migrated.lg > migration.json
+```
+
+Take the snapshot before updating. SHA-256 comparisons cover supported archives, loose scripts, fonts and common executable, configuration and data files. Hidden dot directories and links are skipped. Locally edited files also appear as changes.
+
+Import the updated game into a fresh project, then close both projects. Migration creates a new copy of the fresh project. It fills empty, unprocessed rows only when the engine, asset path, scene tag, label, kind, source and speaker agree and completed translations do not conflict. The report lists unmatched and conflicting lines. Review them, resave the boundary for the new project path if needed, then export from the migrated project.
+
+#### Package and install
+
+Use the same relative paths as the export. For example, if the export contains `Example\Data\story.xp3`, choose `D:\Games` as the installation root. For `Data\story.xp3`, choose `D:\Games\Example`. Keep the export at its original location until packaging so its receipts can be verified.
+
+```powershell
+.\cli.exe vn font-patch "D:\Games" "Example\Fonts\ui.ttf" "D:\Fonts\replacement.ttf" "D:\Exports\New"
+.\cli.exe vn compare "D:\Exports\Old" "D:\Exports\New"
+.\cli.exe vn bundle "D:\Exports\New" "D:\Bundles\Full"
+.\cli.exe vn bundle "D:\Exports\New" "D:\Bundles\Changes" "D:\Exports\Old"
+.\cli.exe vn apply "D:\Bundles\Full" "D:\Games"
+.\cli.exe vn revert "D:\Bundles\Full" "D:\Games"
+```
+
+- Font replacement is optional. Supply a loose TTF or OTF and a replacement of the same extension that you have permission to distribute. Check glyph coverage with `vn review --font`. The engine must load that file by path. Embedded fonts and font-name overrides are outside this workflow.
+- Comparison lists added, changed, removed and unchanged files. Bundles include only receipt-verified archives and fonts. Use a new output folder. The optional previous export limits output to added and changed files. Removed files are reported and left alone. Incremental bundles contain whole replacement files and require the corresponding original game files. Restore any affected older patch first. For a clean installation use the full bundle.
+- Keep the bundle together. Only run trusted scripts and use trusted patches. Checksums detect mismatches but do not authenticate the author. Installation verifies the files before replacement and creates `.lg-backup` and `.lg-installed` beside each target. Keep these files for restoration.
+
+Recipients with Windows PowerShell can use `Install.ps1` inside the bundle without LinguaGacha. Check the target first with `-WhatIf`. Local script execution policy applies.
+
+```powershell
+.\Install.ps1 -Game "D:\Games" -WhatIf
+.\Install.ps1 -Game "D:\Games"
+.\Install.ps1 -Game "D:\Games" -Restore
+```
 
 ## 📅 Recent Updates (Upstream)
 - 20261213 v0.149.0

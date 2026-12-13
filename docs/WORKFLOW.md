@@ -73,9 +73,9 @@ npm test -- --project renderer <测试文件路径...>
 
 - 百宝箱的视觉小说工具变更运行 `npm test -- src/frontend/pages/visual-novel-page src/frontend/app/navigation src/backend/bootstrap/gui-backend-bootstrap.test.ts src/backend/file/visual-novel/vn-tools-service.test.ts`。验证未打开工程时的检查、可选字体和术语、路径切换、取消确认、目录占用、安装与还原。
 
-- 视觉小说命令行变更运行 `npm test -- src/cli src/index.integration.test.ts src/backend/file/visual-novel`。检查打包后的 `vn inspect` 与 `vn review`、同项目增量导出、备份冲突、文件改动保护和恢复。安装测试只操作测试生成的临时游戏副本。
+- 视觉小说命令行变更运行 `npm test -- src/cli src/index.integration.test.ts src/backend/file/visual-novel`。检查打包后的 `vn inspect` 与 `vn review`、同项目增量导出、备份冲突、文件改动保护和恢复。安装测试只操作测试生成的临时游戏副本。用实际字体检查打包后迁移、版本快照、差异比较、字体补丁、打包和恢复。独立安装脚本在临时目录验证试运行、安装、恢复和篡改拒绝。
 
-- 校对预览与上下文变更运行 `npm test -- src/frontend/pages/proofreading-page src/shared/proofreading src/backend/cache/proofreading-cache`。检查草稿更新、默认禁用溢出检测、游戏专用补丁提供有效的 `extra_field.game_patch.game_id` 和 `textbox`（`width`、`lines`、`font_size`）时自动启用提示。验证手动设置文本边界时的截图缩放、框选、移动、调整大小、草稿换行、保存与取消、项目路径和引擎隔离、关闭提示及恢复补丁默认值。截图仅用于本次预览。另检查同名标签跨脚本隔离与选项跳转。
+- 校对预览与上下文变更运行 `npm test -- src/frontend/pages/proofreading-page src/shared/proofreading src/backend/cache/proofreading-cache`。检查草稿更新、默认禁用溢出检测、游戏专用补丁提供有效的 `extra_field.game_patch.game_id` 和 `textbox`（`width`、`lines`、`font_size`）时自动启用提示。验证手动设置文本边界时的截图缩放、框选、移动、调整大小、草稿换行、保存与取消、项目路径和引擎隔离、关闭提示及恢复补丁默认值。截图仅用于本次预览。检查自动检测无边界时的回退、分辨率输入、会话字体清理、全项目扫描的跳过计数和适配建议。另检查同名标签跨脚本隔离与选项跳转。
 - 脚本与封包变更运行 `npm test -- src/backend/file/visual-novel`。集成测试使用发行资源中的 `msg_tool`、`uv` 和 Siglus 工具包。检查重建后回读的文本、场景顺序和未修改成员，确认丢失对白时拒绝输出。
 - [用户操作与格式限制](../README_EN.md#visual-novel-scene-files) 说明预览和回读校验的范围。实际字体、排版与分支执行仍需在游戏副本中确认。
 
