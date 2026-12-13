@@ -17,7 +17,7 @@ import { font_coverage } from "./font-coverage";
 type Entry = { file: string; hash: string; original: string };
 const manifest = "lg-patch.json";
 const supported = /\.(?:int|arc|pfs(?:\.\d{3})?|xp3|pck|ttf|otf)$/iu;
-const source = /\.(?:ks|cst|ast|ws2|ss|tjs|exe|dll|ini)$/iu;
+const source = /\.(?:ks|scn|cst|ast|asb|artemis\.txt|ws2|ss|tjs|exe|dll|ini|dat)$/iu;
 function resolve(root: string, file: string) {
   if (
     !file ||

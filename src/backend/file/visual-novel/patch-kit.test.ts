@@ -17,7 +17,13 @@ it("compares game updates and builds verified incremental packages", async () =>
     write_patch(native, root, "data.arc", Buffer.from("base"), Buffer.from("same"));
     write_patch(native, root, "sub/a.arc", Buffer.from("a"), Buffer.from(root));
   }
+  fs.writeFileSync(path.join(first, "menu.artemis.txt"), "original");
+  fs.writeFileSync(path.join(second, "menu.scn"), "added");
   await snapshot(first, file);
+  expect(await updates(file, second)).toMatchObject({
+    removed: ["menu.artemis.txt"],
+    added: ["menu.scn"],
+  });
   await expect(snapshot(first, file)).rejects.toThrow();
   expect(await updates(file, second)).toEqual(await compareFolders(first, second));
   expect(await bundle(second, delta, first)).toMatchObject({
