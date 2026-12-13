@@ -20,6 +20,10 @@ export const vi_vn_proofreading_page = {
     back: "Quay lại",
   },
   boundary: {
+    detect: "Tìm khung thoại",
+    missed: "Không tìm thấy khung rõ ràng. Hãy vẽ thủ công.",
+    screenWidth: "Rộng màn hình",
+    screenHeight: "Cao màn hình",
     setup: "Đặt vùng văn bản",
     guide:
       "Dùng mẫu hoặc tải ảnh chụp toàn màn hình game. Kéo quanh phần lời thoại, bỏ qua tên nhân vật. Kéo bên trong để di chuyển hoặc kéo góc để đổi kích thước.",

@@ -19,6 +19,10 @@ export const ja_jp_proofreading_page = {
     back: "戻る",
   },
   boundary: {
+    detect: "会話枠を検出",
+    missed: "会話枠が見つかりません。手動で指定してください。",
+    screenWidth: "画面幅",
+    screenHeight: "画面の高さ",
     setup: "テキスト範囲を設定",
     guide:
       "サンプルまたはゲーム画面全体の画像で、話者名を除く本文をドラッグして囲みます。内側で移動、角でサイズを変更できます。",

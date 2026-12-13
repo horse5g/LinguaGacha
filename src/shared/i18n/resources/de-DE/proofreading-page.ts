@@ -20,6 +20,10 @@ export const de_de_proofreading_page = {
     back: "Zurück",
   },
   boundary: {
+    detect: "Textfeld erkennen",
+    missed: "Kein eindeutiges Textfeld gefunden. Bitte manuell markieren.",
+    screenWidth: "Bildbreite",
+    screenHeight: "Bildhöhe",
     setup: "Textbereich festlegen",
     guide:
       "Nutze das Beispiel oder lade ein ganzes Spielbild. Ziehe einen Rahmen um den Text ohne Namen. Ziehe ihn innen zum Verschieben oder an der Ecke zum Skalieren.",

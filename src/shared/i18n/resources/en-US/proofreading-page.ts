@@ -20,6 +20,10 @@ export const en_us_proofreading_page = {
     back: "Back",
   },
   boundary: {
+    detect: "Detect textbox",
+    missed: "No clear panel found. Draw the boundary manually.",
+    screenWidth: "Screen width",
+    screenHeight: "Screen height",
     setup: "Set text boundary",
     guide:
       "Use the sample or load a full game screenshot. Drag around the text area, excluding the speaker name. Drag inside to move or use the corner to resize.",

@@ -20,6 +20,10 @@ export const pt_br_proofreading_page = {
     back: "Voltar",
   },
   boundary: {
+    detect: "Detectar caixa de diálogo",
+    missed: "Caixa não encontrada. Desenhe o limite manualmente.",
+    screenWidth: "Largura da tela",
+    screenHeight: "Altura da tela",
     setup: "Definir área de texto",
     guide:
       "Use o exemplo ou uma captura da tela inteira do jogo. Arraste ao redor do texto, sem o nome. Arraste dentro para mover ou pelo canto para redimensionar.",

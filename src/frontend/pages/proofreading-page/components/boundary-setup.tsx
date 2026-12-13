@@ -21,6 +21,7 @@ import {
   type Preference,
 } from "../dialogue-boundary";
 import { useDialogueFit } from "./use-dialogue-fit";
+import { suggestPanel } from "../textbox-detection";
 import "./boundary-setup.css";
 
 type Props = {
@@ -41,11 +42,13 @@ function Pixels({
   min,
   max,
   update,
+  commitOnBlur,
 }: {
   label: string;
   value: number;
   min: number;
   max: number;
+  commitOnBlur?: boolean;
   update: (value: number) => void;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
@@ -59,10 +62,14 @@ function Pixels({
         value={draft ?? value}
         onChange={(e) => {
           setDraft(e.target.value);
-          if (Number.isFinite(e.target.valueAsNumber))
+          if (!commitOnBlur && Number.isFinite(e.target.valueAsNumber))
             update(clamp(e.target.valueAsNumber, min, max));
         }}
-        onBlur={() => setDraft(null)}
+        onBlur={(e) => {
+          if (commitOnBlur && Number.isFinite(e.target.valueAsNumber))
+            update(clamp(e.target.valueAsNumber, min, max));
+          setDraft(null);
+        }}
       />
     </label>
   );
@@ -75,6 +82,7 @@ export function BoundarySetup(props: Props) {
   const [reference, setReference] = useState<File | null>(null);
   const [hidden, setHidden] = useState(false);
   const [invalid, setInvalid] = useState(false);
+  const [missed, setMissed] = useState(false);
   const [loading, setLoading] = useState(false);
   const image = useRef<HTMLImageElement>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -199,6 +207,7 @@ export function BoundarySetup(props: Props) {
                   reject();
                   return;
                 }
+                setMissed(false);
                 setInvalid(false);
                 setLoading(true);
                 setReference(file);
@@ -213,6 +222,20 @@ export function BoundarySetup(props: Props) {
               <ImagePlus aria-hidden="true" />
               {t("proofreading_page.boundary.reference")}
             </AppButton>
+            {reference && (
+              <AppButton
+                size="sm"
+                variant="outline"
+                disabled={loading}
+                onClick={() => {
+                  const detected = image.current && suggestPanel(image.current, frame);
+                  setMissed(!detected);
+                  if (detected) setValue({ ...value, region: detected });
+                }}
+              >
+                {t("proofreading_page.boundary.detect")}
+              </AppButton>
+            )}
             <AppButton size="sm" variant="ghost" onClick={() => setHidden(!hidden)}>
               {hidden ? <Eye aria-hidden="true" /> : <EyeOff aria-hidden="true" />}
               {t(hidden ? "proofreading_page.boundary.show" : "proofreading_page.boundary.hide")}
@@ -221,6 +244,7 @@ export function BoundarySetup(props: Props) {
               size="sm"
               variant="ghost"
               onClick={() => {
+                setMissed(false);
                 setValue(initialBoundary(props.textbox));
                 setReference(null);
                 setInvalid(false);
@@ -234,6 +258,7 @@ export function BoundarySetup(props: Props) {
               {frame.width} × {frame.height}
             </span>
           </div>
+          {reference && missed && <p role="status">{t("proofreading_page.boundary.missed")}</p>}
           {invalid && <p role="alert">{t("proofreading_page.boundary.invalid")}</p>}
           <div className="vn-stage-wrap">
             <div
@@ -297,6 +322,21 @@ export function BoundarySetup(props: Props) {
             </div>
           </div>
           <div className="vn-dimensions">
+            {(["width", "height"] as const).map((axis) => (
+              <Pixels
+                key={"frame" + axis}
+                label={t(
+                  axis === "width"
+                    ? "proofreading_page.boundary.screenWidth"
+                    : "proofreading_page.boundary.screenHeight",
+                )}
+                value={frame[axis]}
+                min={minSize}
+                max={maxDimension}
+                update={(n) => setValue(rescale(value, { ...frame, [axis]: n }))}
+                commitOnBlur
+              />
+            ))}
             {(["x", "y", "width", "height"] as const).map((key) => (
               <Pixels
                 key={key}

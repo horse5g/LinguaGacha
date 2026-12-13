@@ -17,6 +17,10 @@ export const zh_cn_proofreading_page = {
     back: "返回",
   },
   boundary: {
+    detect: "检测对话框",
+    missed: "未找到清晰的对话框，请手动框选。",
+    screenWidth: "屏幕宽度",
+    screenHeight: "屏幕高度",
     setup: "设置文本边界",
     guide:
       "使用示例或载入完整游戏截图。拖动框选正文区域，不含角色名。拖动框内可移动，拖动角落可调整大小。",

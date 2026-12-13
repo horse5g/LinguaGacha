@@ -19,6 +19,10 @@ export const ko_kr_proofreading_page = {
     back: "돌아가기",
   },
   boundary: {
+    detect: "대화창 감지",
+    missed: "대화창을 찾지 못했습니다. 직접 지정하세요.",
+    screenWidth: "화면 너비",
+    screenHeight: "화면 높이",
     setup: "텍스트 영역 설정",
     guide:
       "예시 또는 게임 전체 화면을 사용하세요. 화자 이름을 제외한 본문을 드래그해 지정하고 안쪽을 끌어 이동하거나 모서리로 크기를 조절하세요.",
