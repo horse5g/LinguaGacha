@@ -96,6 +96,14 @@
   - [RPGMAKER 엔진 게임 고품질 번역 가이드](https://github.com/neavo/LinguaGacha/wiki/BestPracticeForRPGMaker)
 - 각 기능에 대한 더 자세한 설명은 [Wiki](https://github.com/neavo/LinguaGacha/wiki)에서 확인할 수 있습니다
 
+## 비주얼 노벨 패치
+
+CatSystem2 · Artemis · SiglusEngine · KiriKiri / KAG / KiriKiri Z · AdvHD
+
+교정 화면에서 대사를 열면 편집 중인 번역이 표시됩니다. 넘침 경고는 기본적으로 꺼져 있으며 대화 상자 설정이 포함된 게임 전용 패치가 있을 때만 켜집니다. 장면별로 문맥을 확인하고 KAG 스크립트 안에서 선택지의 목적지로 이동할 수 있습니다. 기존 KAG 스크립트는 다시 가져오세요. 변경된 파일은 저장 전에 다시 읽어 검증합니다. 게임 복사본에서 패치를 테스트하세요.
+
+[지원 형식 및 사용법(영어)](README_EN.md#visual-novel-scene-files)
+
 ## 📅 최근 업데이트
 - 20261213 v0.149.0
   - `GALGAME` 형식 스킬 추가

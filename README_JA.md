@@ -99,6 +99,14 @@
   - [RPGMAKER ゲームの高品質翻訳ガイド](https://github.com/neavo/LinguaGacha/wiki/BestPracticeForRPGMakerEN)
 - 各機能の詳しい説明は [Wiki](https://github.com/neavo/LinguaGacha/wiki) をご覧ください
 
+## ビジュアルノベルのパッチ
+
+CatSystem2 · Artemis · SiglusEngine · KiriKiri / KAG / KiriKiri Z · AdvHD
+
+校正画面で台詞を開くと、編集中の訳文が表示されます。はみ出し警告は既定でオフです。会話枠の設定を含むゲーム専用パッチがある場合のみ有効になります。前後の台詞はシーンごとに確認できます。KAG では同じスクリプト内の選択先に移動できます。既存の KAG スクリプトは再度取り込んでください。出力前に変更内容を読み戻して検証します。ゲームのコピーで動作を確認してください。
+
+[対応形式と使い方（英語）](README_EN.md#visual-novel-scene-files)
+
 ## 📅 最近の更新
 - 20261213 v0.149.0
   - `GALGAME` 向けフォーマットスキルを追加

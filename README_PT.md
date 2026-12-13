@@ -99,6 +99,14 @@
   - [Melhores Práticas para Jogos em RPGMAKER Engine](https://github.com/neavo/LinguaGacha/wiki/BestPracticeForRPGMakerEN)
 - Mais detalhes sobre cada recurso podem ser encontrados na [Wiki](https://github.com/neavo/LinguaGacha/wiki)
 
+## Patches para visual novels
+
+CatSystem2 · Artemis · SiglusEngine · KiriKiri / KAG / KiriKiri Z · AdvHD
+
+Abra uma fala na revisão para ver a tradução enquanto digita. Os avisos de texto excedente ficam desativados por padrão. Só um patch específico do jogo com as medidas da caixa de diálogo os ativa. O contexto respeita os limites da cena. No KAG, siga escolhas dentro do mesmo roteiro. Reimporte roteiros KAG antigos para habilitar os links. A exportação verifica os arquivos alterados antes de gravá-los. Teste o patch em uma cópia do jogo.
+
+[Formatos e instruções em inglês](README_EN.md#visual-novel-scene-files)
+
 ## 📅 Atualizações Recentes
 - 20261213 v0.149.0
   - Novas habilidades de formato para motores de `GALGAME`

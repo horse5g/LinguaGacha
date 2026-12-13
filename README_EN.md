@@ -130,6 +130,14 @@ LinguaGacha recognizes the documented engine versions 1.1.140.4 and 1.1.137.0. W
 
 Codec versions and supported variants are documented upstream. [msg-tool v0.4.0-alpha.3](https://github.com/lifegpc/msg-tool/tree/v0.4.0-alpha.3) · [Siglus scene utility](https://github.com/Jirehlov/SiglusSceneScriptUtility)
 
+### Proofread and verify a patch
+
+1. In **Proofreading**, open a dialogue row. The simulated textbox shows the current draft and speaker as you type. Empty drafts show the source. The speaker falls back to the original name.
+2. Overflow warnings are off by default. Only a game-specific patch with textbox settings can enable them. The generic preview scrolls freely. Engine detection, encryption profiles and generating a translation patch do not enable warnings.
+3. Open **Context** to compare up to ten nonempty rows on each side within the same scene. Use the pencil to edit a nearby line. For KAG, context also stops at labels. **Follow choice** opens the first dialogue under a literal local target such as `[link target="*left"]Left[endlink]`. Re-import older KAG scripts to collect labels and links. Dynamic targets, cross-file links and compiled route logic are outside this view.
+4. Generate translated files. Each changed script is read back before writing. Rebuilt KIF, PFS, ARC and XP3 archives are checked for directory and script changes. Siglus packs are decoded again to compare scene order, string indices, kinds and text. A failed check stops that file from being written. Check the reported file, correct the draft and regenerate. Earlier output may still exist.
+5. Back up the originals and try the patch in a copy of the game. Check fonts, choices and scene transitions in play.
+
 ## 📅 Recent Updates
 - 20261213 v0.149.0
   - Added format skills for `GALGAME` engines

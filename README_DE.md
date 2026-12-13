@@ -96,6 +96,14 @@
   - [Bewährte Vorgehensweisen für hochwertige Übersetzungen von RPGMAKER-Spielen](https://github.com/neavo/LinguaGacha/wiki/BestPracticeForRPGMaker)
 - Ausführlichere Informationen zu den Funktionen finden Sie im [Wiki](https://github.com/neavo/LinguaGacha/wiki)
 
+## Patches für Visual Novels
+
+CatSystem2 · Artemis · SiglusEngine · KiriKiri / KAG / KiriKiri Z · AdvHD
+
+Öffne beim Korrekturlesen einen Dialog. Überlaufwarnungen sind standardmäßig deaktiviert. Nur ein spielspezifischer Patch mit Angaben zum Dialogfenster aktiviert sie. Der Kontext bleibt innerhalb der Szene. Bei KAG kannst du lokalen Auswahlzielen folgen. Importiere ältere KAG-Skripte dafür erneut. Der Export prüft geänderte Dateien vor dem Schreiben. Teste den Patch in einer Spielkopie.
+
+[Formate und Anleitung auf Englisch](README_EN.md#visual-novel-scene-files)
+
 ## 📅 Neueste Updates
 - 20261213 v0.149.0
   - Neue Format-Skills für `GALGAME`-Engines

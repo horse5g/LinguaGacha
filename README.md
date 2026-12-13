@@ -96,6 +96,14 @@
   - [高质量翻译 RPGMAKER 引擎游戏的最佳实践](https://github.com/neavo/LinguaGacha/wiki/BestPracticeForRPGMaker)
 - 你可以在 [Wiki](https://github.com/neavo/LinguaGacha/wiki) 找到各项功能的更详细介绍
 
+## 视觉小说补丁
+
+CatSystem2 · Artemis · SiglusEngine · KiriKiri / KAG / KiriKiri Z · AdvHD
+
+在校对页打开对白，预览会随译文更新。溢出提示默认关闭，仅当游戏专用补丁提供对话框参数时才启用。上下文按场景显示，KAG 可跳转到同一脚本内的选项标签。旧工程需重新导入 KAG 脚本才能识别标签。生成时会回读校验，校验失败的文件不会写出。请在游戏副本中测试。
+
+[格式与操作说明（英文）](README_EN.md#visual-novel-scene-files)
+
 ## 📅 近期更新
 - 20261213 v0.149.0
   - 新增 `GALGAME` 类格式技能

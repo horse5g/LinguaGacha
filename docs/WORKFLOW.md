@@ -69,6 +69,12 @@ npm test -- --project renderer <测试文件路径...>
 - 文档、开发规则、产品技能与视觉变更：核对契约归属、调用入口或设计输入；产品 Agent 技能按行为目标跑合成样例或有界真实样本记录。
 - 仅在低层验证不足且得到用户明确同意时，通过 `npm run dev` 执行端到端 UI 真机测试。
 
+### 视觉小说校对与补丁回归
+
+- 校对预览与上下文变更运行 `npm test -- src/frontend/pages/proofreading-page src/shared/proofreading src/backend/cache/proofreading-cache`。检查草稿更新、默认禁用溢出检测、仅在游戏专用补丁提供有效的 `extra_field.game_patch.game_id` 和 `textbox`（`width`、`lines`、`font_size`）时启用提示并验证恢复、同名标签跨脚本隔离与选项跳转。
+- 脚本与封包变更运行 `npm test -- src/backend/file/visual-novel`。集成测试使用发行资源中的 `msg_tool`、`uv` 和 Siglus 工具包。检查重建后回读的文本、场景顺序和未修改成员，确认丢失对白时拒绝输出。
+- [用户操作与格式限制](../README_EN.md#visual-novel-scene-files) 说明预览和回读校验的范围。实际字体、排版与分支执行仍需在游戏副本中确认。
+
 ## 🧪 真实环境与发行包验收
 
 ### 真实 Electron 宿主与功能边界

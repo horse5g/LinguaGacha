@@ -96,6 +96,14 @@
   - [Thực hành tốt nhất để dịch game RPGMAKER Engine](https://github.com/neavo/LinguaGacha/wiki/BestPracticeForRPGMakerEN)
 - Bạn có thể xem thêm chi tiết từng tính năng trên [Wiki](https://github.com/neavo/LinguaGacha/wiki)
 
+## Bản vá visual novel
+
+CatSystem2 · Artemis · SiglusEngine · KiriKiri / KAG / KiriKiri Z · AdvHD
+
+Mở lời thoại trong phần hiệu đính để xem trước bản dịch khi nhập. Cảnh báo tràn chữ mặc định được tắt và chỉ bật khi có bản vá riêng cho game cung cấp thông số khung thoại. Ngữ cảnh được giới hạn trong từng cảnh. Với KAG, bạn có thể đi theo lựa chọn trong cùng kịch bản. Hãy nhập lại kịch bản KAG cũ để nhận liên kết. Ứng dụng đọc lại và kiểm tra các tệp đã sửa trước khi ghi. Hãy thử bản vá trên bản sao của game.
+
+[Định dạng và hướng dẫn bằng tiếng Anh](README_EN.md#visual-novel-scene-files)
+
 ## 📅 Cập nhật gần đây
 - 20261213 v0.149.0
   - Thêm kỹ năng định dạng cho các engine `GALGAME`
