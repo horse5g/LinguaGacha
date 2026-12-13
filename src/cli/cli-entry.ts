@@ -16,6 +16,11 @@ export async function run_cli_entry(
   worker_execution: BackendWorkerExecution,
 ): Promise<number> {
   try {
+    if (argv[0] === "vn") {
+      const { run_vn } = await import("./vn-command");
+      write_stdout(await run_vn(argv.slice(1), app_root));
+      return 0;
+    }
     const parse_result = parse_cli_args(argv);
     if (parse_result.kind === "help") {
       write_stdout(build_cli_help(parse_result.command));

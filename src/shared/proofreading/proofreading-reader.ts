@@ -1007,35 +1007,43 @@ export function createProofreadingReader() {
         }
       }
 
-      // Resolve only visible choices, in script order even when the table is sorted or filtered.
+      // Resolve literal KAG links against project rows only. Never open a script path from a tag.
       const destinations = new Map<string, string>();
-      const targets = new Set(
-        context_item_ids
-          .map((id) => current_state.item_by_id.get(id)?.dialogue?.target)
-          .filter(Boolean),
-      );
-      if (targets.size) {
+      const pending = new Map<string, string[]>();
+      for (const id of context_item_ids) {
+        const row = current_state.item_by_id.get(id);
+        const link = row?.dialogue;
+        if (!row || !link || !(link.target || link.storage)) continue;
+        const script = link.storage
+          ? sibling_script(link.scene || row.file_path, link.storage)
+          : link.scene || row.file_path;
+        if (!script) continue;
+        const key = script_key(link.scene ? row.file_path : "", script, link.target);
+        const ids = pending.get(key) ?? [];
+        ids.push(id);
+        pending.set(key, ids);
+      }
+      if (pending.size)
         for (const id of natural_row_ids) {
           const row = current_state.item_by_id.get(id);
-          if (
-            !row?.dialogue ||
-            row.file_path !== target_item.file_path ||
-            row.dialogue.scene !== target_item.dialogue?.scene ||
-            !row.src.trim()
-          )
-            continue;
-          const label = row.dialogue.label;
-          if (targets.delete(label)) destinations.set(label, id);
-          if (!targets.size) break;
+          if (!row?.dialogue || !row.src.trim()) continue;
+          const { scene, label } = row.dialogue;
+          for (const target of label && !row.dialogue.ambiguous ? [label, ""] : [""]) {
+            const key = script_key(scene ? row.file_path : "", scene || row.file_path, target);
+            const choices = pending.get(key);
+            if (!choices) continue;
+            for (const choice of choices) destinations.set(choice, id);
+            pending.delete(key);
+          }
+          if (!pending.size) break;
         }
-      }
       return context_item_ids.flatMap((item_id) => {
         const item = current_state.item_by_id.get(item_id);
         if (item === undefined) {
           return [];
         }
-        const label = item.dialogue?.target;
-        const destination = label && destinations.get(label);
+        const label = (item.dialogue?.storage ?? "") + (item.dialogue?.target ?? "");
+        const destination = destinations.get(item_id);
         return [
           {
             ...(destination && { branch: { label, row_id: destination } }),
@@ -1123,4 +1131,21 @@ export function createProofreadingReader() {
       list_view_cache = null;
     },
   };
+}
+
+function script_key(archive: string, script: string, label: string) {
+  return JSON.stringify([archive, script.replaceAll("\\", "/"), label]);
+}
+
+function sibling_script(current: string, storage: string) {
+  if (/^(?:[\\/]|[a-z]:)/iu.test(storage)) return;
+  const parts = current.split(/[\\/]/u);
+  parts.pop();
+  for (const part of storage.split(/[\\/]/u)) {
+    if (part === "..") {
+      if (!parts.length) return;
+      parts.pop();
+    } else if (part && part !== ".") parts.push(part);
+  }
+  return parts.join("/");
 }

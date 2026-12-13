@@ -100,9 +100,11 @@
 
 CatSystem2 · Artemis · SiglusEngine · KiriKiri / KAG / KiriKiri Z · AdvHD
 
-Mở lời thoại trong phần hiệu đính để xem trước bản dịch khi nhập. Cảnh báo tràn chữ mặc định được tắt và chỉ bật khi có bản vá riêng cho game cung cấp thông số khung thoại. Ngữ cảnh được giới hạn trong từng cảnh. Với KAG, bạn có thể đi theo lựa chọn trong cùng kịch bản. Hãy nhập lại kịch bản KAG cũ để nhận liên kết. Ứng dụng đọc lại và kiểm tra các tệp đã sửa trước khi ghi. Hãy thử bản vá trên bản sao của game.
+Mở lời thoại trong phần hiệu đính để xem trước bản dịch khi nhập. Cảnh báo tràn chữ mặc định được tắt và chỉ bật khi có bản vá riêng cho game cung cấp thông số khung thoại. Ngữ cảnh được giới hạn trong từng cảnh. Với KAG, bạn có thể theo đường dẫn tương đối đến kịch bản khác trong cùng gói hoặc cây thư mục. Hãy nhập lại kịch bản KAG cũ để nhận liên kết. Ứng dụng đọc lại và kiểm tra các tệp đã sửa trước khi ghi. Hãy thử bản vá trên bản sao của game.
 
 [Định dạng và hướng dẫn bằng tiếng Anh](README_EN.md#visual-novel-scene-files)
+
+`cli.exe vn --help` liệt kê các lệnh kiểm tra tương thích, phông chữ và tính nhất quán của bản dịch, cài đặt bản vá và khôi phục từng tệp.
 
 ## 📅 Cập nhật gần đây
 - 20261213 v0.149.0

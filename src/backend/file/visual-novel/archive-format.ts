@@ -182,6 +182,7 @@ export async function convert_archive(
   file: string,
   items?: readonly Item[],
   signal?: AbortSignal,
+  skipped?: string[],
 ) {
   const source = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (type === "KIRIKIRI") {
@@ -193,6 +194,7 @@ export async function convert_archive(
       file,
       items,
       signal,
+      skipped,
     );
     if (!changes.size) return { items: rows, bytes, changed: false };
     const output = archive.rebuild(changes);
@@ -228,6 +230,7 @@ export async function convert_archive(
     file,
     items,
     signal,
+    skipped,
   );
   if (!changes.size) return { items: rows, bytes, changed: false };
   // Keep directory records, unknown fields, padding and trailer intact. Physical and directory order may differ.
@@ -311,6 +314,7 @@ async function translate_members<T extends { name: string }>(
   file: string,
   items?: readonly Item[],
   signal?: AbortSignal,
+  skipped?: string[],
 ) {
   const rows: Item[] = [];
   const changes = new Map<T, Buffer>();
@@ -332,8 +336,12 @@ async function translate_members<T extends { name: string }>(
     signal?.throwIfAborted();
     if (!is_script(member, type) || (items && !groups.has(id))) continue;
     const data = extract(member);
-    if (!data) continue;
+    if (!data) {
+      skipped?.push(member.name);
+      continue;
+    }
     const scene = await convert_scene(type, data, member.name, groups.get(id), signal);
+    if (!scene.items.length) skipped?.push(member.name);
     groups.delete(id);
     if (!items)
       for (const item of scene.items)

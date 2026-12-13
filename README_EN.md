@@ -116,11 +116,11 @@ Select the game folder or individual archives as project sources, translate the 
 
 For a folder import, copy the contents of the generated game-named folder into a backup copy of the matching game installation. For example, `translated/My Game/Data/scene.int` goes to `My Game/Data/scene.int`. Each replacement contains the translated scripts and the archive's other members. Archives with no edited scripts are omitted. When reusing an output folder, keep its `.linguagacha-patches` directory. It records checksums so reverting all edits removes only matching generated patches. Files from older builds without checksums and externally modified files are preserved during cleanup. Encrypted CatSystem2 scenes appear with numbered tags such as `scene-12.cst`; their original directory entries are retained for the game. CatSystem2 scene text uses the codec's default CP932 encoding.
 
-KiriKiri reads standard XP3 archives and preserves shared data by appending the edited scripts and a new index. KAG SimpleCrypt modes 0 and 1 and compressed mode 2 are detected automatically and restored on export. This also works inside supported XP3 archives. KAG imports visible text between tags, including link captions. Commands, labels, macro definitions and script blocks stay in the source. Translations must fit the source encoding (UTF-8, BOM-marked UTF-16 or CP932). AdvHD requires a WillPlus archive with encoded WS2 scripts. Older WSC scripts use a different format.
+KiriKiri reads standard XP3 archives and preserves shared data by appending the edited scripts and a new index. KAG SimpleCrypt modes 0 and 1 and compressed mode 2 are detected automatically and restored on export. This also works inside supported XP3 archives. KAG imports visible text between tags, link captions and quoted literal `text` attributes on `glink` choices and `dialog` prompts. Script expressions beginning with `&` or `%` in those attributes remain untouched. Keep the original quote delimiter out of translated attributes. Re-import older scripts containing those commands because the extra rows can change line numbers. Translations must fit the source encoding (UTF-8, BOM-marked UTF-16 or CP932). AdvHD requires a WillPlus archive with encoded WS2 scripts. Older WSC scripts use a different format.
 
 For protected XP3 files, select the game folder so LinguaGacha can match executable filenames beside each archive and up to the selected root. The built-in table covers 117 executable names from [GARbro's format database](https://github.com/crskycode/GARbro/blob/master/ArcFormats/Resources/Formats.dat) for HashCrypt and fixed XOR. Detection reads filenames without launching the game. When there is no match, LinguaGacha compares script headers and checksums across the archive. One script can leave HashCrypt and fixed XOR indistinguishable. FateCrypt checksums cover encrypted bytes, so automatic detection also requires a recognized script header.
 
-If detection fails or a release uses a different filter, set `LG_XP3_CIPHER` before launching and importing. Use `hash`, `fate` or `xor:HH` with a two-digit hexadecimal byte. The project saves the selected filter with the source archive for future exports. Re-import to change the selection. Older projects with raw protected archives still need the override. Custom directories and other filters require game-specific support. AdvHD WS2 and KiriKiri SCN exports are read back to check for changed or truncated text before writing the patch.
+If detection fails or a release uses a different filter, set `LG_XP3_CIPHER` before launching and importing. Use `hash`, `fate`, `adler-le` or `xor:HH` with a two-digit hexadecimal byte. The project saves the selected filter with the source archive for future exports. Re-import to change the selection. Older projects with raw protected archives still need the override. Custom directories and other filters require game-specific support. AdvHD WS2 and KiriKiri SCN exports are read back to check for changed or truncated text before writing the patch.
 
 Artemis archives expose `.ast`, `.asb`, `.artemis.txt`, and `.txt` scenes under `script`, `scripts`, or `scenario` directories. Numbered PFS files must each contain their own archive directory. Keep Artemis plain-text translations on one line and avoid a leading label marker (`*`). In CatSystem2, enter a real line break when intended. Literal `\n` text is rejected because the codec interprets it as a line break.
 
@@ -134,9 +134,36 @@ Codec versions and supported variants are documented upstream. [msg-tool v0.4.0-
 
 1. In **Proofreading**, open a dialogue row. The simulated textbox shows the current draft and speaker as you type. Empty drafts show the source. The speaker falls back to the original name.
 2. Overflow warnings are off by default. Only a game-specific patch with textbox settings can enable them. The generic preview scrolls freely. Engine detection, encryption profiles and generating a translation patch do not enable warnings.
-3. Open **Context** to compare up to ten nonempty rows on each side within the same scene. Use the pencil to edit a nearby line. For KAG, context also stops at labels. **Follow choice** opens the first dialogue under a literal local target such as `[link target="*left"]Left[endlink]`. Re-import older KAG scripts to collect labels and links. Dynamic targets, cross-file links and compiled route logic are outside this view.
+3. Open **Context** to compare up to ten nonempty rows on each side within the same scene. Use the pencil to edit a nearby line. For KAG, context also stops at labels. **Follow choice** opens the first dialogue under a literal local target such as `[link target="*left"]Left[endlink]`. Re-import older KAG scripts to collect labels and links. Literal links such as `[link storage="route/left.ks" target="*start"]` also work between imported scripts relative to the current script in the same XP3 or loose folder tree. Match path spelling and case. Dynamic targets and compiled route logic are outside this view.
 4. Generate translated files. Each changed script is read back before writing. Rebuilt KIF, PFS, ARC and XP3 archives are checked for directory and script changes. Siglus packs are decoded again to compare scene order, string indices, kinds and text. A failed check stops that file from being written. Check the reported file, correct the draft and regenerate. Earlier output may still exist.
 5. Back up the originals and try the patch in a copy of the game. Check fonts, choices and scene transitions in play.
+
+### Visual novel tools
+
+The desktop app reuses verified archive patches from the same export folder or earlier timestamped folders with the same project name. It checks the source, translation rows, codec settings and output checksum. A changed archive is rebuilt as a whole. Keep the hidden `.linguagacha-patches` folder with its export. Moving the export can invalidate its receipts.
+
+On Windows run these commands from the application directory. Use `cli.exe vn --help` for syntax.
+
+```powershell
+.\cli.exe vn inspect "D:\Games\Example" > compatibility.json
+.\cli.exe vn review "D:\Projects\Example.lg" --font "D:\Games\Example\ui.ttf" --terms terms.json > review.json
+```
+
+- **Inspect** tries supported loose scripts and archives before translation. It lists readable engines, scene row counts, roles, skipped script members, problem files and loose font candidates. It can take as long as import. A readable archive still needs an in-game test.
+- **Review** opens a local project read-only and flags inconsistent translations of repeated lines and names. Both options are optional. The terms file is a case-sensitive JSON dictionary such as `{"扉":"Door"}`. Matching uses literal substrings. Reports contain translation excerpts, so review them before sharing.
+- **Fonts** are checked against one selected TTF or OTF Unicode character map. Choose the font the game actually uses. Missing characters include a code point and an example row. Fallback fonts, shaping, embedded fonts and font collections are outside this check. Without `--font`, `missing_glyphs` is null.
+- **XP3** can identify fixed-byte XOR on scripts without a byte-order mark. The experimental `adler-le` filter repeats the four little-endian bytes of the plaintext Adler-32 checksum. Detection requires a unique match across protected scripts. Re-import after changing the filter.
+
+#### Install or restore an archive
+
+Close the game. Use your own verified export and a copy of the matching game version. Supply the export root containing `.linguagacha-patches`, the archive path relative to that root and the exact game file to replace.
+
+```powershell
+.\cli.exe vn install "D:\Exports\Example_translated" "Example\Data\scene.int" "D:\Games\Example\Data\scene.int"
+.\cli.exe vn uninstall "D:\Games\Example\Data\scene.int"
+```
+
+Each command handles one archive. Installation checks the patch and original hashes, saves `.lg-backup` and `.lg-installed` beside the original, then replaces it atomically. Keep both sidecars. Uninstall restores the original and removes the sidecars after verification. If the game or backup changed, automatic restoration stops. Uninstall before installing a newer patch. Older exports without current receipts need regeneration. Loose scripts and standalone Siglus exports without receipts require manual installation.
 
 ## 📅 Recent Updates
 - 20261213 v0.149.0

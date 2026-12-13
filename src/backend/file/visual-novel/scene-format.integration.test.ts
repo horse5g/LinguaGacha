@@ -7,6 +7,7 @@ import { deflateSync, inflateSync } from "node:zlib";
 import { beforeAll, expect, inject, it, vi } from "vitest";
 import { FileFormatService } from "../file-format-service";
 import { GameDirectoryOperations } from "../shared/game/game-directory-operations";
+import { inspect_game } from "./inspect";
 import { kif_cipher } from "./kif-cipher";
 import { configure_scene_tools, scene_tool, siglus_command } from "./scene-tools";
 
@@ -769,3 +770,75 @@ it("writes short WS2 lines and preserves adjacent unpadded instructions", async 
   expect(output).toEqual(Buffer.concat([ws2("Hi"), ws2("Left")]));
   expect((await service.parse_asset("short.ws2", Buffer.from(ws2("Hi")))).items[0]!.src).toBe("Hi");
 });
+
+it.each(["adler-le", "fixed"])(
+  "detects BOM-less %s XP3 scenes, installs and reuses a verified patch",
+  async (mode) => {
+    using temp = fs.mkdtempDisposableSync(path.join(os.tmpdir(), "vn-inspect-"));
+    const game = path.join(temp.path, "Game");
+    fs.mkdirSync(game);
+    const original = Buffer.from("Open the gate[p]");
+    let a = 1,
+      b = 0;
+    for (const v of original) {
+      a = (a + v) % 65521;
+      b = (b + a) % 65521;
+    }
+    const hash = b * 65536 + a;
+    const key = mode === "fixed" ? Buffer.from([0x72]) : words(hash);
+    const input = Buffer.from(original.map((v, i) => v ^ key[i % key.length]!)).toString("hex");
+    const archive = protected_archive([{ input, hash }]);
+    const source = path.join(game, "story.xp3");
+    fs.writeFileSync(source, archive);
+    fs.writeFileSync(path.join(game, "invalid.arc"), "junk");
+    fs.writeFileSync(path.join(game, "ui.ttf"), "candidate");
+    fs.writeFileSync(path.join(game, "old.wsc"), "skipped");
+    vi.stubEnv("LG_XP3_CIPHER", undefined);
+    try {
+      const report = await inspect_game(game);
+      expect(report.engines).toEqual(["KIRIKIRI"]);
+      expect(report.fonts).toEqual(["ui.ttf"]);
+      expect(report.files).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            file: "story.xp3",
+            status: "readable",
+            filter: mode === "fixed" ? "fixed XOR" : "adler-le",
+            rows: 1,
+          }),
+          expect.objectContaining({ file: "invalid.arc", status: "failed" }),
+          expect.objectContaining({ file: "old.wsc", status: "unsupported" }),
+        ]),
+      );
+      const name = "Game/story.xp3";
+      const entry = {
+        source_path: source,
+        file_path: name,
+        source: { kind: "file" as const },
+        siglus_root: game,
+      };
+      const { content } = await service.prepare_source(entry);
+      const parsed = await service.parse_asset(name, content);
+      const out = path.join(temp.path, "out");
+      const context = {
+        paths: { translated_path: out, bilingual_path: out },
+        source_files: [{ path: name, file_type: "KIRIKIRI" }],
+        asset_reader: async () => Buffer.from(content),
+      };
+      const rows = [{ ...parsed.items[0]!, dst: "Go outside", status: "PROCESSED" as const }];
+      await service.write_items(rows, context);
+      const target = path.join(out, name);
+      fs.utimesSync(target, 1, 1);
+      await service.write_items(rows, context);
+      expect(fs.statSync(target).mtimeMs).toBe(1000);
+      const { run_vn } = await import("../../../cli/vn-command");
+      await run_vn(["install", out, name, source], temp.path);
+      const installed = await service.prepare_source(entry);
+      expect((await service.parse_asset(name, installed.content)).items[0]?.src).toBe("Go outside");
+      await run_vn(["uninstall", source], temp.path);
+      expect(fs.readFileSync(source)).toEqual(archive);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  },
+);

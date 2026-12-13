@@ -103,9 +103,11 @@
 
 CatSystem2 · Artemis · SiglusEngine · KiriKiri / KAG / KiriKiri Z · AdvHD
 
-Abra uma fala na revisão para ver a tradução enquanto digita. Os avisos de texto excedente ficam desativados por padrão. Só um patch específico do jogo com as medidas da caixa de diálogo os ativa. O contexto respeita os limites da cena. No KAG, siga escolhas dentro do mesmo roteiro. Reimporte roteiros KAG antigos para habilitar os links. A exportação verifica os arquivos alterados antes de gravá-los. Teste o patch em uma cópia do jogo.
+Abra uma fala na revisão para ver a tradução enquanto digita. Os avisos de texto excedente ficam desativados por padrão. Só um patch específico do jogo com as medidas da caixa de diálogo os ativa. O contexto respeita os limites da cena. No KAG, siga caminhos relativos até outros roteiros do mesmo pacote ou árvore de pastas. Reimporte roteiros KAG antigos para habilitar os links. A exportação verifica os arquivos alterados antes de gravá-los. Teste o patch em uma cópia do jogo.
 
 [Formatos e instruções em inglês](README_EN.md#visual-novel-scene-files)
+
+`cli.exe vn --help` mostra os comandos para verificar compatibilidade, fontes e consistência das traduções, instalar um arquivo e restaurar o original.
 
 ## 📅 Atualizações Recentes
 - 20261213 v0.149.0

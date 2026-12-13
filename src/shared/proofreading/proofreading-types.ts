@@ -90,6 +90,8 @@ type DialogueLocation = Readonly<{
   scene: string;
   label: string;
   target: string;
+  storage?: string;
+  ambiguous?: boolean;
   textbox?: DialogueTextbox;
 }>;
 

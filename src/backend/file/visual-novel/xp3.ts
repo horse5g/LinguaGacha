@@ -99,14 +99,54 @@ function chunk(id: string, body: Buffer) {
 }
 // XP3's protected bit does not identify the filter. HashCrypt and fixed XOR
 // can decrypt the same original bytes but require different keys after editing.
-type Filter = "hash" | "fate" | number;
+// Adler's two sums are linear in each input bit. Screen all 256 constant
+// masks in one pass, including scripts without a BOM or recognizable magic.
+function fixed_masks(data: Buffer, expected: number) {
+  const sums = new Float64Array(8);
+  const weighted = new Float64Array(8);
+  const modulus = 65521;
+  let a = 1,
+    b = 0;
+  for (const [i, byte] of data.entries()) {
+    a = (a + byte) % modulus;
+    b = (b + a) % modulus;
+    for (let bit = 0; bit < 8; bit++) {
+      const delta = byte & (1 << bit) ? -1 : 1;
+      sums[bit] = sums[bit]! + delta;
+      weighted[bit] = weighted[bit]! + delta * (data.length - i);
+      if ((i & 65535) === 65535) weighted[bit] = weighted[bit]! % modulus;
+    }
+  }
+  const masks: number[] = [];
+  // Zero is a no-op and would also match every FateCrypt ciphertext checksum.
+  for (let key = 1; key < 256; key++) {
+    let x = a,
+      y = b;
+    for (let bit = 0; bit < 8; bit++)
+      if (key & (1 << bit)) {
+        x += sums[bit]! * (1 << bit);
+        y += (weighted[bit]! % modulus) * (1 << bit);
+      }
+    if ((x - (expected & 65535)) % modulus === 0 && (y - (expected >>> 16)) % modulus === 0)
+      masks.push(key);
+  }
+  return masks;
+}
+type Filter = "hash" | "fate" | "adler-le" | number;
 function protected_filter(): Filter {
   const setting = process.env.LG_XP3_CIPHER?.trim().toLowerCase();
-  if (setting === "hash" || setting === "fate") return setting;
+  if (setting === "hash" || setting === "fate" || setting === "adler-le") return setting;
   if (setting && /^xor:[0-9a-f]{2}$/u.test(setting)) return Number.parseInt(setting.slice(4), 16);
-  throw new Error("Protected XP3 script requires LG_XP3_CIPHER set to hash, fate or xor:HH");
+  throw new Error(
+    "Protected XP3 script requires LG_XP3_CIPHER set to hash, fate, adler-le or xor:HH",
+  );
 }
 function apply_filter(data: Buffer, filter: Filter, checksum: number) {
+  if (filter === "adler-le") {
+    const output = Buffer.allocUnsafe(data.length);
+    for (let i = 0; i < data.length; i++) output[i] = data[i]! ^ (checksum >>> (8 * (i % 4)));
+    return output;
+  }
   const key = filter === "hash" ? checksum & 255 : filter === "fate" ? 0x36 : filter;
   const output = Buffer.allocUnsafe(data.length);
   for (let i = 0; i < data.length; i++) output[i] = data[i]! ^ key;
@@ -117,9 +157,16 @@ function apply_filter(data: Buffer, filter: Filter, checksum: number) {
   return output;
 }
 const preparedMagic = Buffer.from("LinguaGacha:XP3:1\0");
+export function original_xp3(bytes: Buffer) {
+  return bytes.subarray(0, preparedMagic.length).equals(preparedMagic)
+    ? bytes.subarray(preparedMagic.length + 2)
+    : bytes;
+}
 function encode_filter(filter: Filter) {
   const code = Buffer.alloc(2);
-  code.writeUInt16LE(filter === "hash" ? 256 : filter === "fate" ? 257 : filter);
+  code.writeUInt16LE(
+    filter === "hash" ? 256 : filter === "fate" ? 257 : filter === "adler-le" ? 258 : filter,
+  );
   return code;
 }
 
@@ -174,11 +221,9 @@ export async function prepare_xp3(
     const expected = checksum!.readUInt32LE();
     if (!data.length) continue;
     if (!candidates) {
-      candidates = known.size ? known : new Set<Filter>(["hash", "fate"]);
+      candidates = known.size ? known : new Set<Filter>(["hash", "fate", "adler-le"]);
       if (!known.size) {
-        // The hash low byte is always a possible fixed key, even for BOM-less text.
-        candidates.add(expected & 255);
-        for (const first of [0xfe, 0xff, 0xef, 0x50, 0x6d]) candidates.add(data[0]! ^ first);
+        for (const mask of fixed_masks(data, expected)) candidates.add(mask);
       }
     }
     for (const filter of candidates) {
@@ -191,15 +236,18 @@ export async function prepare_xp3(
           candidates.delete(filter);
         continue;
       }
+      if (filter === "adler-le") {
+        if (adler32(apply_filter(data, filter, expected)) !== expected) candidates.delete(filter);
+        continue;
+      }
       if (adler32(data, filter === "hash" ? expected & 255 : filter) !== expected)
         candidates.delete(filter);
     }
     if (!candidates.size)
       throw new Error("XP3 filter mismatch or damaged script. Check LG_XP3_CIPHER: " + entry.name);
-    if (candidates.size === 1) break;
   }
   if (candidates?.size !== 1)
-    throw new Error("Ambiguous XP3 filter. Set LG_XP3_CIPHER to hash, fate or xor:HH");
+    throw new Error("Ambiguous XP3 filter. Set LG_XP3_CIPHER to hash, fate, adler-le or xor:HH");
   const [filter] = candidates;
   return Buffer.concat([preparedMagic, encode_filter(filter!), source]);
 }
@@ -207,8 +255,8 @@ export async function prepare_xp3(
 export async function open_xp3(source: Buffer, saved?: Filter) {
   if (source.subarray(0, preparedMagic.length).equals(preparedMagic)) {
     const code = source.readUInt16LE(preparedMagic.length);
-    if (code > 257) throw new Error("Invalid saved XP3 filter");
-    saved = code === 256 ? "hash" : code === 257 ? "fate" : code;
+    if (code > 258) throw new Error("Invalid saved XP3 filter");
+    saved = code === 256 ? "hash" : code === 257 ? "fate" : code === 258 ? "adler-le" : code;
     source = source.subarray(preparedMagic.length + 2);
   }
   function read(at: number, length: number) {

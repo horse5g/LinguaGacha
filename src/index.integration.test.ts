@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { Database } from "node:sqlite";
 import { cp, mkdtemp, writeFile, rm } from "node:fs/promises";
 import { createPackageWithOptions } from "@electron/asar";
 import { loadConfigFromFile, MainConfigFactory } from "electron-vite";
@@ -148,6 +149,36 @@ it("主进程 ESM 分包均可编译，仓库外 ASAR 可启动 CLI、读取 SDK
       { cwd: root, timeout: 20_000 },
     );
     assert.match(cli.stdout, /--help/);
+    await writeFile(path.join(root, "menu.ks"), '[glink text="Begin" storage="intro.ks"]');
+    const inspection = await run_electron_app(
+      path.join(packaged_bundle, "index.js"),
+      ["--cli", "vn", "inspect", root],
+      { cwd: root, timeout: 20_000 },
+    );
+    assert.match(inspection.stdout, /"choice": 1/u);
+    const project = path.join(root, "review.lg");
+    const db = new Database(project);
+    try {
+      db.exec(
+        "CREATE TABLE assets(path TEXT,file_type TEXT); CREATE TABLE items(id INTEGER PRIMARY KEY,data TEXT); INSERT INTO assets VALUES('menu.ks','KIRIKIRI')",
+      );
+      db.prepare("INSERT INTO items(data) VALUES(?)").run(
+        JSON.stringify({
+          file_path: "menu.ks",
+          src: "Go",
+          dst: "Go\u{10ffff}",
+          status: "PROCESSED",
+        }),
+      );
+    } finally {
+      db.close();
+    }
+    const review = await run_electron_app(
+      path.join(packaged_bundle, "index.js"),
+      ["--cli", "vn", "review", project, "--font", path.resolve("public/fonts/MonaspaceNeon.ttf")],
+      { cwd: root, timeout: 20_000 },
+    );
+    assert.match(review.stdout, /U\+10FFFF/u);
     const provider = "builtin/providers/custom.json";
     await cp(path.resolve(provider), path.join(root, provider));
     await run_electron_node(

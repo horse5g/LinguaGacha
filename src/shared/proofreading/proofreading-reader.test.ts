@@ -393,6 +393,26 @@ describe("proofreading-reader", () => {
     expect(reader.resolve_row_index({ view_id: gui_view.view_id, row_id: "5" })).toBe(1);
   });
 
+  it("follows relative KAG paths inside the correct archive or loose folder", () => {
+    for (const archive of ["game.xp3", ""]) {
+      const reader = createProofreadingReader();
+      const line = (id: number, file: string, label: string, storage = "") => ({
+        ...item(id, { file_path: archive || file }),
+        file_type: "KIRIKIRI",
+        dialogue: { scene: archive ? file : "", label, target: storage ? "*go" : "", storage },
+      });
+      sync(reader, [
+        line(1, "script/menu.ks", "*menu", "route/a.ks"),
+        line(2, "other/a.ks", "*go"),
+        line(3, "script/route/a.ks", "*go"),
+      ]);
+      expect(reader.read_context_items({ row_id: "1" })[0]?.branch).toEqual({
+        label: "route/a.ks*go",
+        row_id: "3",
+      });
+    }
+  });
+
   it("resolves choices within their own script and stops at label and member boundaries", () => {
     const reader = createProofreadingReader();
     const line = (id: number, scene: string, label: string, target = "") => ({

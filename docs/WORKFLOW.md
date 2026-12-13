@@ -71,6 +71,8 @@ npm test -- --project renderer <测试文件路径...>
 
 ### 视觉小说校对与补丁回归
 
+- 视觉小说命令行变更运行 `npm test -- src/cli src/index.integration.test.ts src/backend/file/visual-novel`。检查打包后的 `vn inspect` 与 `vn review`、同项目增量导出、备份冲突、文件改动保护和恢复。安装测试只操作测试生成的临时游戏副本。
+
 - 校对预览与上下文变更运行 `npm test -- src/frontend/pages/proofreading-page src/shared/proofreading src/backend/cache/proofreading-cache`。检查草稿更新、默认禁用溢出检测、仅在游戏专用补丁提供有效的 `extra_field.game_patch.game_id` 和 `textbox`（`width`、`lines`、`font_size`）时启用提示并验证恢复、同名标签跨脚本隔离与选项跳转。
 - 脚本与封包变更运行 `npm test -- src/backend/file/visual-novel`。集成测试使用发行资源中的 `msg_tool`、`uv` 和 Siglus 工具包。检查重建后回读的文本、场景顺序和未修改成员，确认丢失对白时拒绝输出。
 - [用户操作与格式限制](../README_EN.md#visual-novel-scene-files) 说明预览和回读校验的范围。实际字体、排版与分支执行仍需在游戏副本中确认。

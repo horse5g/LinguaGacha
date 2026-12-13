@@ -1,4 +1,9 @@
-import { write_patch } from "./visual-novel/patch-output";
+import {
+  write_patch,
+  patch_revision,
+  reusable_patch,
+  previous_exports,
+} from "./visual-novel/patch-output";
 import { prepare_xp3 } from "./visual-novel/xp3";
 import { prepare_siglus_source } from "./visual-novel/siglus-source";
 import { archive_type, convert_archive } from "./visual-novel/archive-format";
@@ -433,6 +438,7 @@ export class FileFormatService {
     await this.write_subtitles(items, context);
     await this.kvjson.write_to_path(items, paths, asset_reader);
     await this.write_messagejson(items, context);
+    let previous: string[] | undefined;
     for (const type of ["CATSYSTEM2", "ARTEMIS", "KIRIKIRI", "ADVHD", "SIGLUS"] as const) {
       const groups = group_items(items, type);
       for (const file of context.source_files) {
@@ -441,7 +447,34 @@ export class FileFormatService {
         if (bytes === null)
           throw new AppError("file.not_found", { public_details: { file: file.path } });
         const group = groups.get(file.path) ?? [];
-        if (type !== "SIGLUS" && archive_type(file.path)) {
+        const archiveType = archive_type(file.path);
+        const managed = archiveType || (type === "SIGLUS" && path.dirname(file.path) !== ".");
+        // Untranslated archives need only receipt-based cleanup, never a codec round trip.
+        if (
+          managed &&
+          !group.some(
+            (row) =>
+              (row.status === "PROCESSED" && row.dst !== row.src) ||
+              (row.name_dst && row.name_dst !== row.name_src),
+          )
+        ) {
+          write_patch(this.native_fs, paths.translated_path, file.path, bytes, undefined);
+          continue;
+        }
+        const revision = managed ? patch_revision(bytes, group) : undefined;
+        if (
+          revision &&
+          reusable_patch(
+            this.native_fs,
+            paths.translated_path,
+            file.path,
+            revision,
+            bytes,
+            (previous ??= previous_exports(this.native_fs, paths.translated_path)),
+          )
+        )
+          continue;
+        if (type !== "SIGLUS" && archiveType) {
           const archive = await convert_archive(type, bytes, file.path, group);
           write_patch(
             this.native_fs,
@@ -449,6 +482,7 @@ export class FileFormatService {
             file.path,
             bytes,
             archive.changed ? archive.bytes : undefined,
+            revision,
           );
           continue;
         }
@@ -463,6 +497,7 @@ export class FileFormatService {
             file.path,
             bytes,
             output.changed ? output.bytes : undefined,
+            revision,
           );
           continue;
         }

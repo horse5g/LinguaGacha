@@ -100,9 +100,11 @@
 
 CatSystem2 · Artemis · SiglusEngine · KiriKiri / KAG / KiriKiri Z · AdvHD
 
-Öffne beim Korrekturlesen einen Dialog. Überlaufwarnungen sind standardmäßig deaktiviert. Nur ein spielspezifischer Patch mit Angaben zum Dialogfenster aktiviert sie. Der Kontext bleibt innerhalb der Szene. Bei KAG kannst du lokalen Auswahlzielen folgen. Importiere ältere KAG-Skripte dafür erneut. Der Export prüft geänderte Dateien vor dem Schreiben. Teste den Patch in einer Spielkopie.
+Öffne beim Korrekturlesen einen Dialog. Überlaufwarnungen sind standardmäßig deaktiviert. Nur ein spielspezifischer Patch mit Angaben zum Dialogfenster aktiviert sie. Der Kontext bleibt innerhalb der Szene. Bei KAG kannst du über relative Pfade zu anderen Skripten im selben Archiv oder Ordnerbaum wechseln. Importiere ältere KAG-Skripte dafür erneut. Der Export prüft geänderte Dateien vor dem Schreiben. Teste den Patch in einer Spielkopie.
 
 [Formate und Anleitung auf Englisch](README_EN.md#visual-novel-scene-files)
+
+`cli.exe vn --help` zeigt Befehle für Kompatibilitätsberichte, Schrift- und Konsistenzprüfungen sowie die Installation und Wiederherstellung einzelner Archive.
 
 ## 📅 Neueste Updates
 - 20261213 v0.149.0

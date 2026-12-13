@@ -1,0 +1,49 @@
+import { it, expect } from "vitest";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { Database } from "node:sqlite";
+import { run_vn } from "./vn-command";
+
+it("reports name, term and repeated line conflicts without modifying the project", async () => {
+  using temp = fs.mkdtempDisposableSync(path.join(os.tmpdir(), "vn-review-"));
+  const project = path.join(temp.path, "test.lg");
+  const db = new Database(project);
+  try {
+    db.exec(
+      "CREATE TABLE assets(path TEXT,file_type TEXT);CREATE TABLE items(id INTEGER PRIMARY KEY,data TEXT);INSERT INTO assets VALUES('intro.ks','KIRIKIRI')",
+    );
+    const insert = db.prepare("INSERT INTO items(data) VALUES(?)");
+    for (const [row, dst, name_dst] of [
+      [0, "Door", "A"],
+      [1, "Gate", "B"],
+      [2, "Ignored", "C"],
+    ] as const)
+      insert.run(
+        JSON.stringify({
+          file_path: "intro.ks",
+          row,
+          src: "扉",
+          name_src: "あ",
+          dst,
+          name_dst,
+          status: row === 2 ? "EXCLUDED" : "PROCESSED",
+        }),
+      );
+  } finally {
+    db.close();
+  }
+  const before = fs.readFileSync(project);
+  const terms = path.join(temp.path, "terms.json");
+  fs.writeFileSync(terms, JSON.stringify({ 扉: "Door" }));
+  const report = JSON.parse(await run_vn(["review", project, "--terms", terms], temp.path));
+  expect(report.processed).toBe(2);
+  expect(report.conflicts).toHaveLength(2);
+  expect(report.terminology).toEqual([{ at: "intro.ks / #2", source: "扉", expected: "Door" }]);
+  expect(report.missing_glyphs).toBeNull();
+  const font = path.resolve("public/fonts/MonaspaceNeon.ttf");
+  const checked = JSON.parse(await run_vn(["review", project, "--font", font], temp.path));
+  expect(checked.missing_glyphs).toEqual([]);
+  expect(fs.readFileSync(project)).toEqual(before);
+  await expect(run_vn(["install", "bad"], temp.path)).rejects.toThrow("vn install");
+});

@@ -10,6 +10,7 @@ function build_global_help_text(executable_name: string): string {
 
 命令 | Commands:
   translate              执行翻译任务 | Run translation task
+  vn --help              视觉小说工具 | Inspect games, review translations and manage patches
 
 示例 | Samples:
   ${executable_name} translate --input <文件或目录 | file-or-dir> --output-dir <目录 | dir> --source-language <语言码 | code> --target-language <语言码 | code>
