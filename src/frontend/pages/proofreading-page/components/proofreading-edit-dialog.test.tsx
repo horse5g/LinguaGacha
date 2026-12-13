@@ -233,6 +233,25 @@ describe("ProofreadingEditDialog", () => {
     }
   });
 
+  it("rescales each typed screen dimension without compounding rounding errors", async () => {
+    await render_dialog({ item: make_item({ dialogue }) });
+    await clickBoundary("setup");
+    const inputs = document.querySelectorAll<HTMLInputElement>(".vn-dimensions input");
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    for (const n of ["1", "19", "192", "1920"]) {
+      await act(async () => {
+        set.call(inputs[0], n);
+        inputs[0]!.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    }
+    expect(inputs[4]!.value).toBe("1440");
+    await clickBoundary("save");
+    expect(JSON.parse(localStorage.getItem(key)!)).toMatchObject({
+      frame: { width: 1920 },
+      region: { x: 240, width: 1440 },
+    });
+  });
+
   it("discards pending settings when the overlay is canceled", async () => {
     const on_close = vi.fn();
     const dialog = await render_dialog({ item: make_item({ dialogue }), on_close });

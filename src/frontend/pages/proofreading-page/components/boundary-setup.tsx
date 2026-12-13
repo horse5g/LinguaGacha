@@ -45,15 +45,18 @@ function Pixels({
   min,
   max,
   update,
-  commitOnBlur,
+  scaleFromStart,
 }: {
   label: string;
   value: number;
   min: number;
   max: number;
-  commitOnBlur?: boolean;
+  scaleFromStart?: boolean;
   update: (value: number) => void;
 }) {
+  // Scale each keystroke against the original frame. Repeated rounding while
+  // entering e.g. 1920 via 1, 19 and 192 would otherwise distort the region.
+  const origin = useRef<((n: number) => void) | null>(null);
   const [draft, setDraft] = useState<string | null>(null);
   return (
     <label className="vn-pixels">
@@ -65,12 +68,12 @@ function Pixels({
         value={draft ?? value}
         onChange={(e) => {
           setDraft(e.target.value);
-          if (!commitOnBlur && Number.isFinite(e.target.valueAsNumber))
-            update(clamp(e.target.valueAsNumber, min, max));
+          if (scaleFromStart) origin.current ??= update;
+          if (Number.isFinite(e.target.valueAsNumber))
+            (origin.current ?? update)(clamp(e.target.valueAsNumber, min, max));
         }}
-        onBlur={(e) => {
-          if (commitOnBlur && Number.isFinite(e.target.valueAsNumber))
-            update(clamp(e.target.valueAsNumber, min, max));
+        onBlur={() => {
+          origin.current = null;
           setDraft(null);
         }}
       />
@@ -345,7 +348,7 @@ export function BoundarySetup(props: Props) {
                 min={minSize}
                 max={maxDimension}
                 update={(n) => setValue(rescale(value, { ...frame, [axis]: n }))}
-                commitOnBlur
+                scaleFromStart
               />
             ))}
             {(["x", "y", "width", "height"] as const).map((key) => (
