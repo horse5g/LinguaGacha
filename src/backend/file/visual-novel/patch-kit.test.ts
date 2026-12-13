@@ -41,6 +41,7 @@ it("checks all targets before applying, rolls back failures and restores moved p
   }
   await bundle(out, dir("initial"));
   fs.renameSync(dir("initial"), pack);
+  expect(fs.readFileSync(path.join(pack, "Install.ps1"), "utf8")).toContain("Restore-Original");
   fs.writeFileSync(dir("game/b.arc"), "update");
   expect(() => applyBundle(pack, game, false)).toThrow("version");
   expect(fs.existsSync(dir("game/a.arc.lg-backup"))).toBe(false);

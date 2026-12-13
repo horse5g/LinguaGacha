@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { windowsInstaller } from "./windows-installer";
 import path from "node:path";
 import { default_native_fs as fs } from "../../../native/native-fs";
 import {
@@ -148,6 +149,7 @@ export async function bundle(root: string, out: string, previous?: string) {
     fs.copy_file(resolve(root, file), resolve(out, file));
     if (checksum(out, file) !== hash) throw new Error("Copy failed: " + file);
   }
+  fs.write_file_atomic(path.join(out, "Install.ps1"), windowsInstaller);
   save(path.join(out, manifest), included);
   return diff;
 }
