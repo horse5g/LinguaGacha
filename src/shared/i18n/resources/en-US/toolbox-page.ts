@@ -4,6 +4,19 @@ import type { LocaleMessageSchema } from "../../types";
 export const en_us_toolbox_page = {
   title: "Treasure Box",
   vn: {
+    choice: "Choices",
+    system: "System",
+    speaker: "Speakers",
+    other: "Other",
+    dialogue: "Dialogue",
+    unnamed: "Unnamed",
+    ambiguous: "Multiple filters match",
+    key: "Check key or filter",
+    damaged: "Unsupported or damaged script",
+    missing_codec: "Missing file or codec",
+    profile: "Profile",
+    key_present: "Key detected",
+
     patches: "Patches",
     game: "Game archive",
     patch: "Generated patch",

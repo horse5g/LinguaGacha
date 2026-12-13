@@ -104,6 +104,8 @@ CatSystem2 · Artemis · SiglusEngine · KiriKiri / KAG / KiriKiri Z · AdvHD
 
 [지원 형식 및 사용법(영어)](README_EN.md#visual-novel-scene-files)
 
+**보물상자 → 비주얼 노벨 도구**에서 게임과 번역을 검사하고 패치를 관리하세요. 게임 아카이브와 원래 내보낸 폴더의 패치를 선택한 후 두 경로를 확인하세요. 복원하려면 게임 아카이브만 선택하면 됩니다.
+
 `cli.exe vn --help` 에서 호환성 보고서, 번역 일관성 및 글꼴 검사, 아카이브별 설치와 복원 명령을 확인하세요.
 
 ## 📅 최근 업데이트

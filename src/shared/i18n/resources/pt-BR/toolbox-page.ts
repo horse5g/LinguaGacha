@@ -4,6 +4,19 @@ import type { LocaleMessageSchema } from "../../types";
 export const pt_br_toolbox_page = {
   title: "Baú de tesouros",
   vn: {
+    choice: "Escolhas",
+    system: "Sistema",
+    speaker: "Falantes",
+    other: "Outros",
+    dialogue: "Diálogos",
+    unnamed: "Sem nome",
+    ambiguous: "Vários filtros compatíveis",
+    key: "Verifique a chave ou filtro",
+    damaged: "Script incompatível ou corrompido",
+    missing_codec: "Arquivo ou codec ausente",
+    profile: "Perfil",
+    key_present: "Chave detectada",
+
     patches: "Patches",
     game: "Arquivo do jogo",
     patch: "Patch gerado",

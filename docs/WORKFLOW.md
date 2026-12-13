@@ -71,6 +71,8 @@ npm test -- --project renderer <测试文件路径...>
 
 ### 视觉小说校对与补丁回归
 
+- 百宝箱的视觉小说工具变更运行 `npm test -- src/frontend/pages/visual-novel-page src/frontend/app/navigation src/backend/bootstrap/gui-backend-bootstrap.test.ts src/backend/file/visual-novel/vn-tools-service.test.ts`。验证未打开工程时的检查、可选字体和术语、路径切换、取消确认、目录占用、安装与还原。
+
 - 视觉小说命令行变更运行 `npm test -- src/cli src/index.integration.test.ts src/backend/file/visual-novel`。检查打包后的 `vn inspect` 与 `vn review`、同项目增量导出、备份冲突、文件改动保护和恢复。安装测试只操作测试生成的临时游戏副本。
 
 - 校对预览与上下文变更运行 `npm test -- src/frontend/pages/proofreading-page src/shared/proofreading src/backend/cache/proofreading-cache`。检查草稿更新、默认禁用溢出检测、仅在游戏专用补丁提供有效的 `extra_field.game_patch.game_id` 和 `textbox`（`width`、`lines`、`font_size`）时启用提示并验证恢复、同名标签跨脚本隔离与选项跳转。

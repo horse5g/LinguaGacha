@@ -82,12 +82,21 @@ it("keeps canceled inputs, reports inspection results and invalidates stale outp
   api.mockResolvedValueOnce({
     engines: ["KIRIKIRI"],
     fonts: ["ui.ttf"],
-    files: [{ file: "base.xp3", rows: 2, status: "readable", skipped: ["intro.ks"] }],
+    files: [
+      {
+        file: "base.xp3",
+        rows: 2,
+        roles: { choice: 2 },
+        status: "readable",
+        skipped: ["intro.ks"],
+      },
+    ],
   });
   await click("scan");
   expect(api).toHaveBeenCalledWith("/api/toolbox/vn/inspect", { folder: "D:/Game" });
   expect(container.textContent).toContain("intro.ks");
   expect(container.textContent).toContain("ui.ttf");
+  expect(container.textContent).toContain("toolbox_page.vn.choice 2");
   await click("folder");
   expect(container.textContent).not.toContain("base.xp3");
   api.mockRejectedValueOnce(new Error("busy"));

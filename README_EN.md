@@ -140,6 +140,13 @@ Codec versions and supported variants are documented upstream. [msg-tool v0.4.0-
 
 ### Visual novel tools
 
+Open **Treasure Box → Visual Novel Tools**. You can use all three tabs without opening a project in the workspace.
+
+- **Compatibility** scans a game folder for scripts, archives and fonts. Expand skipped scripts to see which files need attention.
+- **Translation review** reads a saved `.lg` project. Optionally select a font and a JSON terms dictionary. **Copy JSON** copies the full report, including rows beyond the first 50 displayed in each group.
+- **Patches** installs or restores one archive at a time. Close the game, select the archive in the game folder and choose its replacement from the original export folder. Check both paths in the confirmation dialog. To undo the installation, choose the installed archive and **Restore original**. Keep both backup files beside it.
+
+
 The desktop app reuses verified archive patches from the same export folder or earlier timestamped folders with the same project name. It checks the source, translation rows, codec settings and output checksum. A changed archive is rebuilt as a whole. Keep the hidden `.linguagacha-patches` folder with its export. Moving the export can invalidate its receipts.
 
 On Windows run these commands from the application directory. Use `cli.exe vn --help` for syntax.

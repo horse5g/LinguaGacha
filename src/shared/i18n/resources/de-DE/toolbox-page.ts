@@ -4,6 +4,19 @@ import type { LocaleMessageSchema } from "../../types";
 export const de_de_toolbox_page = {
   title: "Schatztruhe",
   vn: {
+    choice: "Auswahl",
+    system: "System",
+    speaker: "Sprecher",
+    other: "Sonstige",
+    dialogue: "Dialog",
+    unnamed: "Ohne Namen",
+    ambiguous: "Mehrere Filter passen",
+    key: "Schlüssel oder Filter prüfen",
+    damaged: "Skript beschädigt oder nicht unterstützt",
+    missing_codec: "Datei oder Codec fehlt",
+    profile: "Profil",
+    key_present: "Schlüssel erkannt",
+
     patches: "Patches",
     game: "Spielarchiv",
     patch: "Erstellter Patch",

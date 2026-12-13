@@ -31,9 +31,8 @@
   white-space: nowrap;
   text-overflow: ellipsis;
   color: var(--muted-foreground);
-  direction: rtl;
   text-align: start;
-  unicode-bidi: plaintext;
+  user-select: text;
 }
 .vn-actions {
   justify-content: flex-end;

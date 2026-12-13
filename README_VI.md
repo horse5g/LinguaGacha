@@ -104,6 +104,8 @@ Mở lời thoại trong phần hiệu đính để xem trước bản dịch kh
 
 [Định dạng và hướng dẫn bằng tiếng Anh](README_EN.md#visual-novel-scene-files)
 
+Mở **Hộp công cụ → Công cụ visual novel** để kiểm tra game, bản dịch và quản lý bản vá. Chọn tệp game và bản vá trong thư mục xuất ban đầu. Kiểm tra cả hai đường dẫn trước khi xác nhận. Để khôi phục, chỉ cần chọn tệp game.
+
 `cli.exe vn --help` liệt kê các lệnh kiểm tra tương thích, phông chữ và tính nhất quán của bản dịch, cài đặt bản vá và khôi phục từng tệp.
 
 ## 📅 Cập nhật gần đây

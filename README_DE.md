@@ -104,6 +104,8 @@ CatSystem2 · Artemis · SiglusEngine · KiriKiri / KAG / KiriKiri Z · AdvHD
 
 [Formate und Anleitung auf Englisch](README_EN.md#visual-novel-scene-files)
 
+Öffne **Schatztruhe → Visual-Novel-Werkzeuge**, um Spiele und Übersetzungen zu prüfen oder Patches zu verwalten. Wähle das Spielarchiv und den Patch aus dem ursprünglichen Exportordner. Prüfe beide Pfade vor der Bestätigung. Zum Wiederherstellen genügt das Spielarchiv.
+
 `cli.exe vn --help` zeigt Befehle für Kompatibilitätsberichte, Schrift- und Konsistenzprüfungen sowie die Installation und Wiederherstellung einzelner Archive.
 
 ## 📅 Neueste Updates

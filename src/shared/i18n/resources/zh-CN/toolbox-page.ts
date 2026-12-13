@@ -1,6 +1,19 @@
 export const zh_cn_toolbox_page = {
   title: "百宝箱",
   vn: {
+    choice: "选项",
+    system: "系统",
+    speaker: "角色名",
+    other: "其他",
+    dialogue: "对白",
+    unnamed: "未署名",
+    ambiguous: "多个筛选器匹配",
+    key: "检查密钥或筛选器",
+    damaged: "脚本不支持或已损坏",
+    missing_codec: "缺少文件或编解码器",
+    profile: "配置",
+    key_present: "已检测到密钥",
+
     patches: "补丁",
     game: "游戏封包",
     patch: "已生成的补丁",

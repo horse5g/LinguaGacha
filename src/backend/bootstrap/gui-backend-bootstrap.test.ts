@@ -1,4 +1,6 @@
 import fs from "node:fs";
+import { default_native_fs as native } from "../../native/native-fs";
+import { write_patch } from "../file/visual-novel/patch-output";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
@@ -32,6 +34,51 @@ describe("GuiBackendBootstrap 集成", () => {
     check_catalog = vi.spyOn(PiModelCatalog.prototype, "check").mockResolvedValue(undefined);
   });
   afterEach(() => vi.restoreAllMocks());
+
+  it("serves the visual novel toolbox without an active workspace", async () => {
+    await with_bootstrap(async ({ temp_dir, ok_post }) => {
+      const folder = path.join(temp_dir, "Game");
+      fs.mkdirSync(folder);
+      fs.writeFileSync(path.join(folder, "menu.ks"), '[glink text="Start" storage="game.ks"]');
+      expect(await ok_post("/api/toolbox/vn/inspect", { folder })).toMatchObject({
+        engines: ["KIRIKIRI"],
+        files: [{ rows: 1, roles: { choice: 1 } }],
+      });
+      const project = path.join(temp_dir, "review.lg");
+      const db = new Database(project);
+      try {
+        db.exec(
+          "CREATE TABLE assets(path TEXT,file_type TEXT); CREATE TABLE items(id INTEGER PRIMARY KEY,data TEXT); INSERT INTO assets VALUES('menu.ks','KIRIKIRI')",
+        );
+        db.prepare("INSERT INTO items(data) VALUES(?)").run(
+          JSON.stringify({ file_path: "menu.ks", src: "Start", dst: "Begin", status: "PROCESSED" }),
+        );
+      } finally {
+        db.close();
+      }
+      expect(
+        await ok_post("/api/toolbox/vn/review", { project, font: null, terms: null }),
+      ).toMatchObject({ processed: 1, missing_glyphs: null });
+      const game = path.join(folder, "story.xp3");
+      const out = path.join(temp_dir, "out");
+      const name = "Game/story.xp3";
+      fs.writeFileSync(game, "original");
+      write_patch(native, out, name, Buffer.from("original"), Buffer.from("patched"), "fixture");
+      expect(
+        await ok_post("/api/toolbox/vn/patch", {
+          action: "install",
+          confirmed: true,
+          game,
+          patch: path.join(out, name),
+        }),
+      ).toMatchObject({ installed: game });
+      expect(fs.readFileSync(game, "utf8")).toBe("patched");
+      expect(
+        await ok_post("/api/toolbox/vn/patch", { action: "restore", confirmed: true, game }),
+      ).toMatchObject({ restored: game });
+      expect(fs.readFileSync(game, "utf8")).toBe("original");
+    });
+  });
 
   it("工程设置隔离、高版本确认重开及打开/关闭态改名保留对话材料与最近记录", async () => {
     await with_bootstrap(async ({ temp_dir, apiBaseUrl, services, post, ok_post, get_json }) => {

@@ -104,6 +104,8 @@ CatSystem2 · Artemis · SiglusEngine · KiriKiri / KAG / KiriKiri Z · AdvHD
 
 [格式与操作说明（英文）](README_EN.md#visual-novel-scene-files)
 
+打开 **百宝箱 → 视觉小说工具** 即可检查游戏目录、检查工程译文或管理补丁，无需先打开工程。安装时选择游戏中的封包和原导出目录中的补丁，确认前核对两个路径。恢复时只需选择游戏中的封包。
+
 `cli.exe vn --help` 可查看游戏兼容性报告、检查译文一致性和字体缺字，以及安装、备份和还原单个封包。
 
 ## 📅 近期更新

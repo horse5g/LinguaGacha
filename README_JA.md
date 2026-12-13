@@ -107,6 +107,8 @@ CatSystem2 · Artemis · SiglusEngine · KiriKiri / KAG / KiriKiri Z · AdvHD
 
 [対応形式と使い方（英語）](README_EN.md#visual-novel-scene-files)
 
+**宝箱 → ビジュアルノベルツール** からゲームや訳文の確認、パッチ管理ができます。適用時はゲームのアーカイブと元の出力フォルダー内のパッチを選び、両方のパスを確認してください。復元時はゲームのアーカイブだけを選択します。
+
 `cli.exe vn --help` で互換性レポート、訳文の一貫性とフォントの確認、アーカイブ単位の導入と復元のコマンドを確認できます。
 
 ## 📅 最近の更新

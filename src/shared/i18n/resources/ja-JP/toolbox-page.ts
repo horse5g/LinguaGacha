@@ -4,6 +4,19 @@ import type { LocaleMessageSchema } from "../../types";
 export const ja_jp_toolbox_page = {
   title: "宝箱",
   vn: {
+    choice: "選択肢",
+    system: "システム",
+    speaker: "話者",
+    other: "その他",
+    dialogue: "台詞",
+    unnamed: "名前なし",
+    ambiguous: "複数のフィルターが一致",
+    key: "キーまたはフィルターを確認",
+    damaged: "未対応または破損したスクリプト",
+    missing_codec: "ファイルまたはコーデックがありません",
+    profile: "プロファイル",
+    key_present: "キー検出済み",
+
     patches: "パッチ",
     game: "ゲームのアーカイブ",
     patch: "生成済みパッチ",

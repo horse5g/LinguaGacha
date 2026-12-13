@@ -107,6 +107,8 @@ Abra uma fala na revisão para ver a tradução enquanto digita. Os avisos de te
 
 [Formatos e instruções em inglês](README_EN.md#visual-novel-scene-files)
 
+Abra **Baú de tesouros → Ferramentas de visual novel** para inspecionar jogos, revisar traduções e gerenciar patches. Selecione o arquivo do jogo e o patch na pasta de exportação original. Confira os dois caminhos antes de confirmar. Para restaurar, selecione apenas o arquivo do jogo.
+
 `cli.exe vn --help` mostra os comandos para verificar compatibilidade, fontes e consistência das traduções, instalar um arquivo e restaurar o original.
 
 ## 📅 Atualizações Recentes

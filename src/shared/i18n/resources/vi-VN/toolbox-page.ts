@@ -4,6 +4,19 @@ import type { LocaleMessageSchema } from "../../types";
 export const vi_vn_toolbox_page = {
   title: "Hộp công cụ",
   vn: {
+    choice: "Lựa chọn",
+    system: "Hệ thống",
+    speaker: "Người nói",
+    other: "Khác",
+    dialogue: "Hội thoại",
+    unnamed: "Không tên",
+    ambiguous: "Nhiều bộ lọc phù hợp",
+    key: "Kiểm tra khóa hoặc bộ lọc",
+    damaged: "Kịch bản hỏng hoặc không hỗ trợ",
+    missing_codec: "Thiếu tệp hoặc codec",
+    profile: "Cấu hình",
+    key_present: "Đã tìm thấy khóa",
+
     patches: "Bản vá",
     game: "Tệp game",
     patch: "Bản vá đã tạo",

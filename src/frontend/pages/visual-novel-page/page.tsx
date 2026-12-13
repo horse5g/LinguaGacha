@@ -1,10 +1,9 @@
 import { type JSX, useState } from "react";
-import { ScanSearch, ListChecks } from "lucide-react";
+import { ScanSearch, ListChecks, PackageCheck } from "lucide-react";
 import { useI18n } from "@frontend/app/locale/locale-context";
 import { useTool } from "./use-vn-tool";
 import { PathField, CopyReport } from "./controls";
 import { Patches } from "./patches";
-import { PackageCheck } from "lucide-react";
 import { Review } from "./review";
 import { Card } from "@frontend/widgets/card/card";
 import { AppButton } from "@frontend/widgets/app-button";
@@ -14,6 +13,20 @@ import "./visual-novel-page.css";
 function Inspection() {
   const { t } = useI18n();
   const tool = useTool();
+  const roles: Record<string, string> = {
+    choice: t("toolbox_page.vn.choice"),
+    system: t("toolbox_page.vn.system"),
+    speaker: t("toolbox_page.vn.speaker"),
+    dialogue: t("toolbox_page.vn.dialogue"),
+    unnamed: t("toolbox_page.vn.unnamed"),
+    other: t("toolbox_page.vn.other"),
+  };
+  const issues: Record<string, string> = {
+    "ambiguous filter": t("toolbox_page.vn.ambiguous"),
+    "check key or filter": t("toolbox_page.vn.key"),
+    "unsupported or damaged script": t("toolbox_page.vn.damaged"),
+    "missing file or codec": t("toolbox_page.vn.missing_codec"),
+  };
   const [folder, setFolder] = useState("");
   const [report, setReport] = useState<GameInspection | null>(null);
   return (
@@ -76,13 +89,17 @@ function Inspection() {
                   )}
                 </span>
               </div>
-              {file.issue && <p>{file.issue}</p>}
+              {file.issue && <p>{issues[file.issue] ?? file.issue}</p>}
               <div className="vn-detail">
                 {[
                   file.filter,
-                  file.method,
-                  file.profile,
-                  ...Object.entries(file.roles ?? {}).map(([role, count]) => role + " " + count),
+                  file.profile === undefined
+                    ? undefined
+                    : t("toolbox_page.vn.profile") + " " + file.profile,
+                  file.key_available ? t("toolbox_page.vn.key_present") : undefined,
+                  ...Object.entries(file.roles ?? {}).map(
+                    ([role, count]) => (roles[role] ?? role) + " " + count,
+                  ),
                 ]
                   .filter((v) => v !== undefined)
                   .join(" · ")}

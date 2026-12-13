@@ -4,6 +4,19 @@ import type { LocaleMessageSchema } from "../../types";
 export const ko_kr_toolbox_page = {
   title: "보물상자",
   vn: {
+    choice: "선택지",
+    system: "시스템",
+    speaker: "화자",
+    other: "기타",
+    dialogue: "대사",
+    unnamed: "이름 없음",
+    ambiguous: "여러 필터가 일치함",
+    key: "키 또는 필터 확인",
+    damaged: "지원하지 않거나 손상된 스크립트",
+    missing_codec: "파일 또는 코덱 없음",
+    profile: "프로필",
+    key_present: "키 감지됨",
+
     patches: "패치",
     game: "게임 아카이브",
     patch: "생성한 패치",
