@@ -3,6 +3,23 @@ import type { LocaleMessageSchema } from "../../types";
 
 export const de_de_toolbox_page = {
   title: "Schatztruhe",
+  vn: {
+    title: "Visual-Novel-Werkzeuge",
+    description: "Spiele und Übersetzungen prüfen und Patches verwalten",
+    inspect: "Kompatibilität",
+    folder: "Spielordner",
+    choose: "Durchsuchen",
+    scan: "Spiel prüfen",
+    copy: "JSON kopieren",
+    rows: "Zeilen",
+    skipped: "Übersprungene Skripte",
+    fonts: "Schriftarten",
+    empty: "Keine unterstützten Skripte oder Schriftarten gefunden",
+    readable: "Lesbar",
+    failed: "Fehler",
+    unsupported: "Nicht unterstützt",
+    no_dialogue: "Kein Dialog",
+  },
   entries: {
     game_font: {
       description: "Godot · RenPy · Tyrano · WOLFRPG · RPGMAKER MV/MZ",

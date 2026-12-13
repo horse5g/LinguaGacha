@@ -16,6 +16,7 @@ export type RouteId =
   | "project-knowledge"
   | "custom-prompt"
   | "toolbox"
+  | "visual-novel"
   | "game-font"
   | "translation-transfer";
 

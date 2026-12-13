@@ -22,6 +22,11 @@ const TOOLBOX_ENTRIES: readonly ToolboxEntry[] = [
     route_id: "translation-transfer",
   },
   {
+    title_key: "toolbox_page.vn.title",
+    description_key: "toolbox_page.vn.description",
+    route_id: "visual-novel",
+  },
+  {
     title_key: "game_font_page.title", // 入口与功能页共用名称。
     description_key: "toolbox_page.entries.game_font.description",
     route_id: "game-font",

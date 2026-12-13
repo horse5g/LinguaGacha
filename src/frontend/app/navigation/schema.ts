@@ -7,6 +7,7 @@ export const GLOBAL_ROUTE_IDS = new Set<RouteId>([
   "function-settings",
   "skills",
   "toolbox",
+  "visual-novel",
   "game-font",
   "translation-transfer",
 ]);

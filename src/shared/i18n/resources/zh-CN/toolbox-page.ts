@@ -1,5 +1,22 @@
 export const zh_cn_toolbox_page = {
   title: "百宝箱",
+  vn: {
+    title: "视觉小说工具",
+    description: "检查游戏文件、校对译文和管理补丁",
+    inspect: "兼容性",
+    folder: "游戏目录",
+    choose: "浏览",
+    scan: "检查游戏",
+    copy: "复制 JSON",
+    rows: "条目",
+    skipped: "跳过的脚本",
+    fonts: "字体",
+    empty: "未找到支持的脚本或字体",
+    readable: "可读取",
+    failed: "失败",
+    unsupported: "不支持",
+    no_dialogue: "无对白",
+  },
   entries: {
     game_font: {
       description: "Godot · RenPy · Tyrano · WOLFRPG · RPGMAKER MV/MZ",

@@ -3,6 +3,23 @@ import type { LocaleMessageSchema } from "../../types";
 
 export const en_us_toolbox_page = {
   title: "Treasure Box",
+  vn: {
+    title: "Visual Novel Tools",
+    description: "Inspect games, review translations and manage patches",
+    inspect: "Compatibility",
+    folder: "Game folder",
+    choose: "Browse",
+    scan: "Inspect game",
+    copy: "Copy JSON",
+    rows: "Rows",
+    skipped: "Skipped scripts",
+    fonts: "Fonts",
+    empty: "No supported scripts or fonts found",
+    readable: "Readable",
+    failed: "Failed",
+    unsupported: "Unsupported",
+    no_dialogue: "No dialogue",
+  },
   entries: {
     game_font: {
       description: "Godot · RenPy · Tyrano · WOLFRPG · RPGMAKER MV/MZ",

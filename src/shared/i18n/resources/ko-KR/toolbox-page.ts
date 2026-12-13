@@ -3,6 +3,23 @@ import type { LocaleMessageSchema } from "../../types";
 
 export const ko_kr_toolbox_page = {
   title: "보물상자",
+  vn: {
+    title: "비주얼 노벨 도구",
+    description: "게임과 번역을 검사하고 패치를 관리합니다",
+    inspect: "호환성",
+    folder: "게임 폴더",
+    choose: "찾아보기",
+    scan: "게임 검사",
+    copy: "JSON 복사",
+    rows: "행",
+    skipped: "건너뛴 스크립트",
+    fonts: "글꼴",
+    empty: "지원되는 스크립트나 글꼴이 없습니다",
+    readable: "읽기 가능",
+    failed: "실패",
+    unsupported: "지원 안 됨",
+    no_dialogue: "대사 없음",
+  },
   entries: {
     game_font: {
       description: "Godot · RenPy · Tyrano · WOLFRPG · RPGMAKER MV/MZ",

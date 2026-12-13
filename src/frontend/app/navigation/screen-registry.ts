@@ -7,6 +7,7 @@ import { SkillsPage } from "@frontend/pages/skills-page/page";
 import { ProjectKnowledgeEditor } from "@frontend/pages/project-knowledge-page/page";
 import { FunctionSettingsPage } from "@frontend/pages/function-settings-page/page";
 import { CustomPromptPage } from "@frontend/pages/custom-prompt-page/page";
+import { VisualNovelPage } from "@frontend/pages/visual-novel-page/page";
 import { GameFontPage } from "@frontend/pages/game-font-page/page";
 import { GlossaryPage } from "@frontend/pages/glossary-page/page";
 import { ModelPage } from "@frontend/pages/model-page/page";
@@ -76,6 +77,7 @@ export const SCREEN_REGISTRY: ScreenRegistry = {
     component: ToolboxPage,
     title_key: "toolbox_page.title",
   },
+  "visual-novel": { component: VisualNovelPage, title_key: "toolbox_page.vn.title" },
   "game-font": {
     component: GameFontPage,
     title_key: "game_font_page.title",
