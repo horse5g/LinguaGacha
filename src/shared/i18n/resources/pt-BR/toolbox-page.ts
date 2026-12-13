@@ -4,6 +4,17 @@ import type { LocaleMessageSchema } from "../../types";
 export const pt_br_toolbox_page = {
   title: "Baú de tesouros",
   vn: {
+    review: "Revisão",
+    project: "Projeto (.lg)",
+    font: "Fonte (.ttf ou .otf, opcional)",
+    terms: "Termos (.json, opcional)",
+    run_review: "Revisar traduções",
+    processed: "Linhas traduzidas",
+    conflicts: "Traduções inconsistentes",
+    terminology: "Termos divergentes",
+    missing: "Glifos ausentes",
+    more: "Mostrar mais",
+
     title: "Ferramentas de visual novel",
     description: "Inspecione jogos, revise traduções e gerencie patches",
     inspect: "Compatibilidade",

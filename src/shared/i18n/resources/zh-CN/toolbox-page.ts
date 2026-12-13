@@ -1,6 +1,17 @@
 export const zh_cn_toolbox_page = {
   title: "百宝箱",
   vn: {
+    review: "译文检查",
+    project: "工程 (.lg)",
+    font: "字体（.ttf 或 .otf，可选）",
+    terms: "术语（.json，可选）",
+    run_review: "检查译文",
+    processed: "已翻译条目",
+    conflicts: "译文不一致",
+    terminology: "术语不匹配",
+    missing: "缺失字形",
+    more: "显示更多",
+
     title: "视觉小说工具",
     description: "检查游戏文件、校对译文和管理补丁",
     inspect: "兼容性",

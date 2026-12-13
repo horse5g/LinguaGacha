@@ -4,6 +4,17 @@ import type { LocaleMessageSchema } from "../../types";
 export const ja_jp_toolbox_page = {
   title: "宝箱",
   vn: {
+    review: "訳文チェック",
+    project: "プロジェクト (.lg)",
+    font: "フォント（.ttf または .otf、任意）",
+    terms: "用語（.json、任意）",
+    run_review: "訳文を確認",
+    processed: "翻訳済みの行",
+    conflicts: "訳の不一致",
+    terminology: "用語の不一致",
+    missing: "不足している字形",
+    more: "さらに表示",
+
     title: "ビジュアルノベルツール",
     description: "ゲームや訳文の確認とパッチ管理",
     inspect: "互換性",

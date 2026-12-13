@@ -4,6 +4,17 @@ import type { LocaleMessageSchema } from "../../types";
 export const vi_vn_toolbox_page = {
   title: "Hộp công cụ",
   vn: {
+    review: "Rà soát bản dịch",
+    project: "Dự án (.lg)",
+    font: "Phông chữ (.ttf hoặc .otf, tùy chọn)",
+    terms: "Thuật ngữ (.json, tùy chọn)",
+    run_review: "Kiểm tra bản dịch",
+    processed: "Dòng đã dịch",
+    conflicts: "Bản dịch không nhất quán",
+    terminology: "Thuật ngữ sai",
+    missing: "Ký tự bị thiếu",
+    more: "Xem thêm",
+
     title: "Công cụ visual novel",
     description: "Kiểm tra game, bản dịch và quản lý bản vá",
     inspect: "Tương thích",

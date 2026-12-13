@@ -4,6 +4,17 @@ import type { LocaleMessageSchema } from "../../types";
 export const en_us_toolbox_page = {
   title: "Treasure Box",
   vn: {
+    review: "Translation review",
+    project: "Project (.lg)",
+    font: "Font (.ttf or .otf, optional)",
+    terms: "Terms (.json, optional)",
+    run_review: "Review translations",
+    processed: "Translated rows",
+    conflicts: "Inconsistent translations",
+    terminology: "Term mismatches",
+    missing: "Missing glyphs",
+    more: "Show more",
+
     title: "Visual Novel Tools",
     description: "Inspect games, review translations and manage patches",
     inspect: "Compatibility",

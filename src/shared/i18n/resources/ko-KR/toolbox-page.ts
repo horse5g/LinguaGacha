@@ -4,6 +4,17 @@ import type { LocaleMessageSchema } from "../../types";
 export const ko_kr_toolbox_page = {
   title: "보물상자",
   vn: {
+    review: "번역 검토",
+    project: "프로젝트 (.lg)",
+    font: "글꼴 (.ttf 또는 .otf, 선택)",
+    terms: "용어 (.json, 선택)",
+    run_review: "번역 검사",
+    processed: "번역한 행",
+    conflicts: "일관되지 않은 번역",
+    terminology: "용어 불일치",
+    missing: "누락된 글리프",
+    more: "더 보기",
+
     title: "비주얼 노벨 도구",
     description: "게임과 번역을 검사하고 패치를 관리합니다",
     inspect: "호환성",

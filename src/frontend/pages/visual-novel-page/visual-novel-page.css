@@ -58,3 +58,23 @@
 .vn-warning {
   color: var(--destructive);
 }
+
+.vn-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 12px;
+}
+.vn-pane:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.vn-finding {
+  padding: 10px 12px;
+  background: var(--muted);
+  border-radius: var(--radius);
+  white-space: pre-wrap;
+  margin-block: 8px;
+}

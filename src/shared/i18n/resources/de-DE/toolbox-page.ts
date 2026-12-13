@@ -4,6 +4,17 @@ import type { LocaleMessageSchema } from "../../types";
 export const de_de_toolbox_page = {
   title: "Schatztruhe",
   vn: {
+    review: "Übersetzung prüfen",
+    project: "Projekt (.lg)",
+    font: "Schrift (.ttf oder .otf, optional)",
+    terms: "Begriffe (.json, optional)",
+    run_review: "Prüfung starten",
+    processed: "Übersetzte Zeilen",
+    conflicts: "Uneinheitliche Übersetzungen",
+    terminology: "Abweichende Begriffe",
+    missing: "Fehlende Zeichen",
+    more: "Mehr anzeigen",
+
     title: "Visual-Novel-Werkzeuge",
     description: "Spiele und Übersetzungen prüfen und Patches verwalten",
     inspect: "Kompatibilität",

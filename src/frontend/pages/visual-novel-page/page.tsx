@@ -1,60 +1,13 @@
 import { type JSX, useState } from "react";
-import { FolderOpen, Copy, ScanSearch } from "lucide-react";
+import { ScanSearch, ListChecks } from "lucide-react";
 import { useI18n } from "@frontend/app/locale/locale-context";
 import { useTool } from "./use-vn-tool";
-import { push_error_toast, push_toast } from "@frontend/app/feedback/desktop-toast";
+import { PathField, CopyReport } from "./controls";
+import { Review } from "./review";
 import { Card } from "@frontend/widgets/card/card";
 import { AppButton } from "@frontend/widgets/app-button";
 import type { GameInspection } from "@shared/vn-tools";
 import "./visual-novel-page.css";
-
-export function PathField({
-  label,
-  value,
-  choose,
-  disabled,
-  clear,
-}: {
-  label: string;
-  value: string;
-  choose: () => void;
-  disabled: boolean;
-  clear?: () => void;
-}) {
-  const { t } = useI18n();
-  return (
-    <div className="vn-path">
-      <AppButton variant="outline" disabled={disabled} onClick={choose}>
-        <FolderOpen aria-hidden="true" />
-        {label}
-      </AppButton>
-      <span title={value}>{value || t("toolbox_page.vn.choose")}</span>
-      {clear && value && (
-        <AppButton size="sm" variant="ghost" disabled={disabled} onClick={clear}>
-          {t("app.action.reset")}
-        </AppButton>
-      )}
-    </div>
-  );
-}
-
-export function CopyReport({ data }: { data: unknown }) {
-  const { t } = useI18n();
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(JSON.stringify(data, null, 2));
-      push_toast("success", t("app.feedback.operation_success"));
-    } catch (error) {
-      push_error_toast(t("app.feedback.copy_failed"), error);
-    }
-  }
-  return (
-    <AppButton variant="outline" size="sm" onClick={() => void copy()}>
-      <Copy aria-hidden="true" />
-      {t("toolbox_page.vn.copy")}
-    </AppButton>
-  );
-}
 
 function Inspection() {
   const { t } = useI18n();
@@ -159,12 +112,35 @@ function Inspection() {
 }
 
 export function VisualNovelPage(): JSX.Element {
+  const [mode, setMode] = useState<"inspect" | "review">("inspect");
   const { t } = useI18n();
   return (
     <div className="vn-page page-shell page-shell--full">
       <div className="vn-content">
-        <h2>{t("toolbox_page.vn.inspect")}</h2>
-        <Inspection />
+        <div className="vn-tabs">
+          <AppButton
+            variant={mode === "inspect" ? "secondary" : "ghost"}
+            aria-pressed={mode === "inspect"}
+            onClick={() => setMode("inspect")}
+          >
+            <ScanSearch aria-hidden="true" />
+            {t("toolbox_page.vn.inspect")}
+          </AppButton>
+          <AppButton
+            variant={mode === "review" ? "secondary" : "ghost"}
+            aria-pressed={mode === "review"}
+            onClick={() => setMode("review")}
+          >
+            <ListChecks aria-hidden="true" />
+            {t("toolbox_page.vn.review")}
+          </AppButton>
+        </div>
+        <div className="vn-pane" hidden={mode !== "inspect"}>
+          <Inspection />
+        </div>
+        <div className="vn-pane" hidden={mode !== "review"}>
+          <Review />
+        </div>
       </div>
     </div>
   );
