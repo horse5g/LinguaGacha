@@ -399,7 +399,13 @@ describe("proofreading-reader", () => {
       const line = (id: number, file: string, label: string, storage = "") => ({
         ...item(id, { file_path: archive || file }),
         file_type: "KIRIKIRI",
-        dialogue: { scene: archive ? file : "", label, target: storage ? "*go" : "", storage },
+        dialogue: {
+          engine: "KIRIKIRI",
+          scene: archive ? file : "",
+          label,
+          target: storage ? "*go" : "",
+          storage,
+        },
       });
       sync(reader, [
         line(1, "script/menu.ks", "*menu", "route/a.ks"),
@@ -418,7 +424,7 @@ describe("proofreading-reader", () => {
     const line = (id: number, scene: string, label: string, target = "") => ({
       ...item(id),
       file_type: "KIRIKIRI",
-      dialogue: { scene, label, target },
+      dialogue: { engine: "KIRIKIRI", scene, label, target },
     });
     sync(reader, [
       line(1, "other.ks", "*yes"),

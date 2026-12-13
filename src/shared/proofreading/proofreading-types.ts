@@ -87,6 +87,7 @@ export type ProofreadingFilterOptions = {
 
 export type DialogueTextbox = Readonly<{ width: number; lines: number; font_size: number }>;
 type DialogueLocation = Readonly<{
+  engine: string;
   scene: string;
   label: string;
   target: string;

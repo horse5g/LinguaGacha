@@ -304,6 +304,7 @@ export class ProofreadingCache {
           ...(textbox && { textbox }),
           ...(typeof extra["storage"] === "string" && { storage: extra["storage"] }),
           ...(extra["ambiguous"] === true && { ambiguous: true }),
+          engine: item.file_type,
           scene: item.tag,
           label: typeof extra["label"] === "string" ? extra["label"] : "",
           target: typeof extra["target"] === "string" ? extra["target"] : "",

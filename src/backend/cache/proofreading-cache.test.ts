@@ -140,6 +140,7 @@ describe("ProofreadingCache", () => {
     await cache.sync();
     const result = await cache.itemsByRowIds({ row_ids: ["1"] });
     expect(result.data[0]?.dialogue).toEqual({
+      engine: "KIRIKIRI",
       scene: "intro.ks",
       label: "*menu",
       target: "*door",

@@ -135,7 +135,9 @@ describe("ProofreadingEditDialog", () => {
   }
 
   it("only checks overflow for game-specific textboxes and clears stale warnings", async () => {
-    const item = make_item({ dialogue: { scene: "intro.ks", label: "*home", target: "" } });
+    const item = make_item({
+      dialogue: { engine: "KIRIKIRI", scene: "intro.ks", label: "*home", target: "" },
+    });
     const dialog = await render_dialog({ item });
     const box = dialog.querySelector<HTMLElement>(".proofreading-page__preview-box")!;
     expect(box.textContent).toBe(item.dst);
