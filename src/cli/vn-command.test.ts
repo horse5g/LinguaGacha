@@ -47,3 +47,14 @@ it("reports name, term and repeated line conflicts without modifying the project
   expect(fs.readFileSync(project)).toEqual(before);
   await expect(run_vn(["install", "bad"], temp.path)).rejects.toThrow("vn install");
 });
+
+it("returns usage exit code 2 for invalid dictionaries before opening the project", async () => {
+  using temp = fs.mkdtempDisposableSync(path.join(os.tmpdir(), "vn-terms-"));
+  const terms = path.join(temp.path, "terms.json");
+  for (const invalid of [[], { key: "" }, { key: 1 }]) {
+    fs.writeFileSync(terms, JSON.stringify(invalid));
+    await expect(run_vn(["review", "novel.lg", "--terms", terms], temp.path)).rejects.toMatchObject(
+      { exitCode: 2 },
+    );
+  }
+});

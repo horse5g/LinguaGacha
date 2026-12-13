@@ -5,7 +5,7 @@ import { AppError } from "../../../shared/error";
 import type { PatchResult } from "../../../shared/vn-tools";
 import type { GameDirectoryOperations } from "../shared/game/game-directory-operations";
 import { inspect_game } from "./inspect";
-import { review_files } from "./review";
+import { ReviewInputError, review_files } from "./review";
 import { install_selected_patch, restore_patch } from "./patch-output";
 
 function input(value: unknown, pattern?: RegExp) {
@@ -32,7 +32,8 @@ export class VnToolsService {
     try {
       return await review_files(project, font, terms);
     } catch (cause) {
-      throw new AppError("file.parse_failed", { cause, public_details: { file: project } });
+      const file = cause instanceof ReviewInputError ? cause.file : project;
+      throw new AppError("file.parse_failed", { cause, public_details: { file } });
     }
   }
   async patch(body: JsonRecord): Promise<PatchResult> {

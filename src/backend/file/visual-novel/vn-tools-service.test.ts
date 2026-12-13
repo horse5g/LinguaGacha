@@ -38,3 +38,20 @@ it("rejects relative paths and unexpected review formats before reading", async 
     service.review({ project: path.resolve("test.lg"), font: path.resolve("test.exe") }),
   ).rejects.toMatchObject({ code: "request.validation_failed" });
 });
+
+it("reports which optional review input failed", async () => {
+  using temp = fs.mkdtempDisposableSync(path.join(os.tmpdir(), "vn-optional-"));
+  const service = new VnToolsService(new GameDirectoryOperations());
+  const project = path.join(temp.path, "review.lg");
+  for (const [key, file] of [
+    ["font", "bad.ttf"],
+    ["terms", "bad.json"],
+  ] as const) {
+    const input = path.join(temp.path, file);
+    fs.writeFileSync(input, "invalid");
+    await expect(service.review({ project, [key]: input })).rejects.toMatchObject({
+      code: "file.parse_failed",
+      public_details: { file: input },
+    });
+  }
+});

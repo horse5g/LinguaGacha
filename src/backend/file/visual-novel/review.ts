@@ -68,6 +68,29 @@ export function review_dialogue(
   return { processed, conflicts, terminology, missing_glyphs };
 }
 
+// The CLI treats invalid dictionary entries as usage errors. Preserve this
+// distinction from filesystem and project failures when sharing the parser.
+export class ReviewInputError extends Error {
+  constructor(
+    public readonly file: string,
+    message: string,
+    options?: ErrorOptions,
+  ) {
+    super(message, options);
+  }
+}
+export class InvalidTermsError extends ReviewInputError {}
+
+function read_input<T>(file: string, parse: () => T): T {
+  try {
+    return parse();
+  } catch (cause) {
+    throw new ReviewInputError(file, cause instanceof Error ? cause.message : String(cause), {
+      cause,
+    });
+  }
+}
+
 export async function review_files(
   file: string,
   font?: string,
@@ -75,15 +98,15 @@ export async function review_files(
 ): Promise<TranslationReview> {
   const terms: [string, string][] = [];
   if (glossary) {
-    const data: unknown = JSON.parse(fs.read_text_file(glossary));
-    if (!is_json_record(data)) throw new Error("Expected a JSON dictionary");
+    const data: unknown = read_input(glossary, () => JSON.parse(fs.read_text_file(glossary)));
+    if (!is_json_record(data)) throw new InvalidTermsError(glossary, "Expected a JSON dictionary");
     for (const [source, target] of Object.entries(data)) {
       if (!source || typeof target !== "string" || !target)
-        throw new Error("Expected nonempty source and target terms");
+        throw new InvalidTermsError(glossary, "Expected nonempty source and target terms");
       terms.push([source, target]);
     }
   }
-  const coverage = font ? font_coverage(fs.read_file(font)) : undefined;
+  const coverage = font ? read_input(font, () => font_coverage(fs.read_file(font))) : undefined;
   const { read_vn_items } = await import("../../database/vn-review");
   return review_dialogue(read_vn_items(file), coverage, terms);
 }
