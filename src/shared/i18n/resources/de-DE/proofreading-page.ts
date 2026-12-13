@@ -20,6 +20,13 @@ export const de_de_proofreading_page = {
     back: "Zurück",
   },
   boundary: {
+    alternative: "Kürzere Projektübersetzung",
+    fonts: "Spielordner nach Schriften durchsuchen (nur diese Sitzung)",
+    noFonts: "Keine losen TTF- oder OTF-Dateien gefunden",
+    scan: "Projekt prüfen",
+    checked: "Geprüft",
+    skipped: "Ohne Textbereich",
+    suggest: "Empfohlene Schriftgröße / Zeilenhöhe (px)",
     detect: "Textfeld erkennen",
     missed: "Kein eindeutiges Textfeld gefunden. Bitte manuell markieren.",
     screenWidth: "Bildbreite",

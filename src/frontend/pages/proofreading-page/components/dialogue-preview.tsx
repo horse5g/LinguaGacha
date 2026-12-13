@@ -5,6 +5,8 @@ import { push_error_toast } from "@frontend/app/feedback/desktop-toast";
 import { AppButton } from "@frontend/widgets/app-button";
 import type { DialogueTextbox } from "@shared/proofreading/proofreading-types";
 import { parsePreference, patchRegion, preferenceKey, type Preference } from "../dialogue-boundary";
+import { rememberFont, sessionFont, type GameFont } from "../session-font";
+import { OverflowReport } from "./overflow-report";
 import { BoundarySetup } from "./boundary-setup";
 import { useDialogueFit } from "./use-dialogue-fit";
 
@@ -48,7 +50,8 @@ function Preview({
     : preference !== "off" && textbox
       ? patchRegion(textbox)
       : undefined;
-  const fit = useDialogueFit(text, area);
+  const family = sessionFont(storageKey)?.face.family;
+  const fit = useDialogueFit(text, area, family);
   const width = area?.width;
   const [display, setDisplay] = useState({ scale: 1, height: 0 });
   useLayoutEffect(() => {
@@ -70,11 +73,12 @@ function Preview({
     observer.observe(box);
     observer.observe(content);
     return () => observer.disconnect();
-  }, [text, width, fit.content]);
-  function save(value: Preference) {
+  }, [text, width, family, fit.content]);
+  function save(value: Preference, font?: GameFont) {
     try {
       if (value === null) localStorage.removeItem(storageKey);
       else localStorage.setItem(storageKey, JSON.stringify(value));
+      rememberFont(storageKey, font);
       setPreference(value);
       setEditing(false);
     } catch (error) {
@@ -91,6 +95,7 @@ function Preview({
             {fit.overflow ? t("proofreading_page.fields.dialogue_overflow") : null}
           </span>
         )}
+        <OverflowReport project={project} disabled={disabled || !project} />
         <AppButton
           className="vn-setup-trigger"
           variant="secondary"
@@ -116,6 +121,7 @@ function Preview({
       </div>
       {editing && (
         <BoundarySetup
+          storageKey={storageKey}
           text={text}
           speaker={speaker}
           project={project}

@@ -134,3 +134,30 @@
 .vn-pixels input {
   font-variant-numeric: tabular-nums;
 }
+
+.vn-font-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-height: 80px;
+  max-width: 100%;
+  overflow: auto;
+}
+
+.vn-measure {
+  position: fixed;
+  inset: 0;
+  visibility: hidden;
+  contain: strict;
+  pointer-events: none;
+  overflow: hidden;
+}
+.vn-issue {
+  border-top: 1px solid var(--border);
+  padding: 10px 0;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.vn-issue div {
+  white-space: pre-wrap;
+}

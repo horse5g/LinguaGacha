@@ -20,6 +20,13 @@ export const en_us_proofreading_page = {
     back: "Back",
   },
   boundary: {
+    alternative: "Shorter project translation",
+    fonts: "Find fonts in game folder (session only)",
+    noFonts: "No loose TTF or OTF files found",
+    scan: "Scan project",
+    checked: "Checked",
+    skipped: "No boundary",
+    suggest: "Suggested font / line height (px)",
     detect: "Detect textbox",
     missed: "No clear panel found. Draw the boundary manually.",
     screenWidth: "Screen width",

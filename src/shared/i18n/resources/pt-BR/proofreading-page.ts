@@ -20,6 +20,13 @@ export const pt_br_proofreading_page = {
     back: "Voltar",
   },
   boundary: {
+    alternative: "Tradução mais curta do projeto",
+    fonts: "Buscar fontes na pasta do jogo (só nesta sessão)",
+    noFonts: "Nenhum arquivo TTF ou OTF solto encontrado",
+    scan: "Verificar projeto",
+    checked: "Verificados",
+    skipped: "Sem limite",
+    suggest: "Tamanho de fonte / altura da linha sugeridos (px)",
     detect: "Detectar caixa de diálogo",
     missed: "Caixa não encontrada. Desenhe o limite manualmente.",
     screenWidth: "Largura da tela",

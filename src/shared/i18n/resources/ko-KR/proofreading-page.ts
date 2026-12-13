@@ -19,6 +19,13 @@ export const ko_kr_proofreading_page = {
     back: "돌아가기",
   },
   boundary: {
+    alternative: "프로젝트 내 짧은 번역",
+    fonts: "게임 폴더 글꼴 검색 (현재 세션만)",
+    noFonts: "TTF 또는 OTF 파일이 없습니다",
+    scan: "프로젝트 검사",
+    checked: "검사 완료",
+    skipped: "영역 미설정",
+    suggest: "권장 글꼴 크기 / 줄 높이 (px)",
     detect: "대화창 감지",
     missed: "대화창을 찾지 못했습니다. 직접 지정하세요.",
     screenWidth: "화면 너비",

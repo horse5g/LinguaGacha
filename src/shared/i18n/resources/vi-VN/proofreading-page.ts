@@ -20,6 +20,13 @@ export const vi_vn_proofreading_page = {
     back: "Quay lại",
   },
   boundary: {
+    alternative: "Bản dịch ngắn hơn trong dự án",
+    fonts: "Tìm phông chữ trong thư mục game (chỉ phiên này)",
+    noFonts: "Không tìm thấy tệp TTF hoặc OTF rời",
+    scan: "Quét dự án",
+    checked: "Đã kiểm tra",
+    skipped: "Chưa đặt vùng",
+    suggest: "Cỡ chữ / chiều cao dòng đề xuất (px)",
     detect: "Tìm khung thoại",
     missed: "Không tìm thấy khung rõ ràng. Hãy vẽ thủ công.",
     screenWidth: "Rộng màn hình",

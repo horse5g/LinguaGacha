@@ -1,6 +1,7 @@
 import { act, type ComponentProps, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { rememberFont } from "../session-font";
 import { preferenceKey } from "../dialogue-boundary";
 import { ProofreadingEditDialog } from "@frontend/pages/proofreading-page/components/proofreading-edit-dialog";
 import type { ProofreadingItem } from "@shared/proofreading/proofreading-types";
@@ -195,6 +196,41 @@ describe("ProofreadingEditDialog", () => {
     await clickBoundary("setup");
     await clickBoundary("disable");
     expect(width()).toBe("");
+  });
+
+  it("loads only loose game fonts and uses the selected face for the saved preview", async () => {
+    const item = make_item({ dialogue });
+    const dialog = await render_dialog({ item });
+    await clickBoundary("setup");
+    const fonts = { add: vi.fn(), delete: vi.fn() };
+    const descriptor = Object.getOwnPropertyDescriptor(document, "fonts");
+    Object.defineProperty(document, "fonts", { configurable: true, value: fonts });
+    vi.stubGlobal(
+      "FontFace",
+      class {
+        family = "TestFace";
+        async load() {
+          return this;
+        }
+      },
+    );
+    try {
+      const picker = document.querySelector<HTMLInputElement>("input[webkitdirectory]")!;
+      const font = new File(["font"], "story.ttf");
+      Object.defineProperty(font, "arrayBuffer", { value: async () => new ArrayBuffer(4) });
+      Object.defineProperty(picker, "files", { value: [font, new File(["data"], "story.arc")] });
+      await act(async () => {
+        picker.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      expect(fonts.add).toHaveBeenCalledOnce();
+      await clickBoundary("save");
+      expect(dialog.querySelector<HTMLElement>(".vn-draft")!.style.fontFamily).toBe("TestFace");
+      expect(localStorage.getItem(key)).not.toContain("story.ttf");
+    } finally {
+      rememberFont(key, undefined);
+      if (descriptor) Object.defineProperty(document, "fonts", descriptor);
+      else Reflect.deleteProperty(document, "fonts");
+    }
   });
 
   it("discards pending settings when the overlay is canceled", async () => {

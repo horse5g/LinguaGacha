@@ -19,6 +19,13 @@ export const ja_jp_proofreading_page = {
     back: "戻る",
   },
   boundary: {
+    alternative: "プロジェクト内の短い訳文",
+    fonts: "ゲームフォルダーのフォントを検索（今回のみ）",
+    noFonts: "TTF・OTF ファイルが見つかりません",
+    scan: "プロジェクトを検査",
+    checked: "検査済み",
+    skipped: "範囲未設定",
+    suggest: "推奨フォントサイズ / 行の高さ（px）",
     detect: "会話枠を検出",
     missed: "会話枠が見つかりません。手動で指定してください。",
     screenWidth: "画面幅",

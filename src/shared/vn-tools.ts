@@ -1,3 +1,11 @@
+import type { DialogueTextbox } from "./proofreading/proofreading-types";
+export type OverflowRow = {
+  at: string;
+  engine: string;
+  text: string;
+  alternative?: string;
+  textbox?: DialogueTextbox;
+};
 export type GameInspection = {
   engines: string[];
   fonts: string[];

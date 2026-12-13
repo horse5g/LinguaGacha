@@ -17,6 +17,13 @@ export const zh_cn_proofreading_page = {
     back: "返回",
   },
   boundary: {
+    alternative: "项目内更短的译文",
+    fonts: "在游戏目录查找字体（仅本次会话）",
+    noFonts: "未找到独立的 TTF 或 OTF 文件",
+    scan: "扫描项目",
+    checked: "已检查",
+    skipped: "未设置边界",
+    suggest: "建议字号 / 行高（像素）",
     detect: "检测对话框",
     missed: "未找到清晰的对话框，请手动框选。",
     screenWidth: "屏幕宽度",

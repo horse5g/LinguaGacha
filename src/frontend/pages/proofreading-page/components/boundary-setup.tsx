@@ -21,6 +21,8 @@ import {
   type Preference,
 } from "../dialogue-boundary";
 import { useDialogueFit } from "./use-dialogue-fit";
+import { GameFontPicker } from "./game-font";
+import { sessionFont, type GameFont } from "../session-font";
 import { suggestPanel } from "../textbox-detection";
 import "./boundary-setup.css";
 
@@ -32,7 +34,8 @@ type Props = {
   manual: Boundary | null;
   textbox: DialogueTextbox | undefined;
   active: boolean;
-  onSave: (value: Preference) => void;
+  storageKey: string;
+  onSave: (value: Preference, font?: GameFont) => void;
   onClose: () => void;
 };
 
@@ -89,7 +92,9 @@ export function BoundarySetup(props: Props) {
   const stage = useRef<HTMLDivElement>(null);
   const drag = useRef<(Drag & { id: number }) | null>(null);
   const [scale, setScale] = useState(1);
-  const fit = useDialogueFit(props.text, { ...region, font, leading });
+  const [gameFont, setGameFont] = useState(() => sessionFont(props.storageKey));
+  const [fontLoading, setFontLoading] = useState(false);
+  const fit = useDialogueFit(props.text, { ...region, font, leading }, gameFont?.face.family);
 
   useEffect(() => {
     const img = image.current;
@@ -167,8 +172,8 @@ export function BoundarySetup(props: Props) {
         primaryAction={{
           label: t("proofreading_page.boundary.save"),
           shortcut: "save",
-          disabled: loading,
-          onSelect: () => props.onSave(value),
+          disabled: loading || fontLoading,
+          onSelect: () => props.onSave(value, gameFont),
         }}
         footerStart={
           <>
@@ -254,6 +259,12 @@ export function BoundarySetup(props: Props) {
             >
               {t("app.action.reset")}
             </AppButton>
+            <GameFontPicker
+              storageKey={props.storageKey}
+              selected={gameFont}
+              choose={setGameFont}
+              busy={setFontLoading}
+            />
             <span>
               {frame.width} × {frame.height}
             </span>

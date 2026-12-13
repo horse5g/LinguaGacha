@@ -59,6 +59,9 @@ describe("GuiBackendBootstrap 集成", () => {
       expect(
         await ok_post("/api/toolbox/vn/review", { project, font: null, terms: null }),
       ).toMatchObject({ processed: 1, missing_glyphs: null });
+      expect(await ok_post("/api/toolbox/vn/overflow", { project })).toEqual([
+        { engine: "KIRIKIRI", at: "menu.ks / #1", text: "Begin" },
+      ]);
       const game = path.join(folder, "story.xp3");
       const out = path.join(temp_dir, "out");
       const name = "Game/story.xp3";
