@@ -179,6 +179,43 @@ it("主进程 ESM 分包均可编译，仓库外 ASAR 可启动 CLI、读取 SDK
       { cwd: root, timeout: 20_000 },
     );
     assert.match(review.stdout, /U\+10FFFF/u);
+    const vn = async (...args: string[]) => {
+      const result = await run_electron_app(
+        path.join(packaged_bundle, "index.js"),
+        ["--cli", "vn", ...args],
+        { cwd: root, timeout: 20_000 },
+      );
+      return result.stdout;
+    };
+    const fresh = path.join(root, "fresh.lg");
+    await cp(project, fresh);
+    const newer = new Database(fresh);
+    try {
+      newer.exec("UPDATE items SET data=json_set(data,'$.row',19,'$.dst','','$.status','NONE')");
+    } finally {
+      newer.close();
+    }
+    assert.match(
+      await vn("migrate", project, fresh, path.join(root, "migrated.lg")),
+      /"migrated":1/u,
+    );
+    const game = path.join(root, "Game");
+    const font = path.join(game, "ui.ttf");
+    const replacement = path.resolve("public/fonts/MonaspaceNeon.ttf");
+    const output = path.join(root, "translated");
+    const kit = path.join(root, "kit");
+    const snapshot = path.join(root, "before.json");
+    await cp(path.resolve("public/fonts/LGBaseFont-Regular.ttf"), font);
+    const original = fs.readFileSync(font);
+    await vn("snapshot", game, snapshot);
+    await vn("font-patch", game, "ui.ttf", replacement, output);
+    assert.match(await vn("compare", game, output), /"changed":\["ui.ttf"\]/u);
+    await vn("bundle", output, kit);
+    await vn("apply", kit, game);
+    assert.ok(fs.readFileSync(font).equals(fs.readFileSync(replacement)));
+    assert.match(await vn("updates", snapshot, game), /"changed":\["ui.ttf"\]/u);
+    await vn("revert", kit, game);
+    assert.ok(fs.readFileSync(font).equals(original));
     const provider = "builtin/providers/custom.json";
     await cp(path.resolve(provider), path.join(root, provider));
     await run_electron_node(
