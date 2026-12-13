@@ -29,7 +29,7 @@ Khi nhập thư mục, ứng dụng tìm cấu hình và khóa SiglusEngine, nh�
 **Hộp công cụ → Công cụ visual novel** · `cli.exe vn --help`
 
 - Kiểm tra khả năng tương thích trước khi dịch. Với dự án đã lưu, bạn có thể tìm tên và lời thoại dịch thiếu nhất quán, đối chiếu với từ điển JSON và kiểm tra ký tự còn thiếu trong phông chữ đã chọn.
-- Xem trước lời thoại theo ngữ cảnh và theo các liên kết tĩnh của KAG sang kịch bản khác. Cảnh báo tràn chữ chỉ bật khi bản vá riêng cho game cung cấp thông số khung thoại.
+- Xem trước lời thoại theo ngữ cảnh và theo các liên kết tĩnh của KAG sang kịch bản khác. Cảnh báo tràn chữ mặc định tắt. Bản vá riêng cho game có thể cung cấp thông số khung thoại. Bạn cũng có thể chọn **Đặt vùng văn bản** để khoanh vùng lời thoại trên ảnh chụp màn hình.
 - Khi xuất, ứng dụng kiểm tra các kịch bản đã sửa và có thể dùng lại các gói đã xác minh. Bạn có thể cài từng gói hoặc khôi phục bản sao lưu. Hãy thử trên bản sao của game vì khả năng xử lý mã hóa tùy thuộc vào phiên bản.
 
 Giữ `.linguagacha-patches` trong thư mục xuất. Nhập lại kịch bản KAG cũ để nhận diện các lựa chọn mới.

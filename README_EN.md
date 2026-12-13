@@ -32,7 +32,7 @@ Folder import checks for SiglusEngine profiles and keys, recognizes KAG SimpleCr
 **Treasure Box → Visual Novel Tools** · `cli.exe vn --help`
 
 - Inspect the game before translating. Review a saved project for inconsistent names and dialogue, check terms against a JSON dictionary, or find missing characters in a selected font.
-- In **Proofreading**, preview dialogue in context and follow KAG choices with explicit targets across scripts. Overflow warnings stay off unless a game-specific patch supplies textbox settings.
+- In **Proofreading**, preview dialogue in context and follow KAG choices with explicit targets across scripts. Overflow warnings are off by default. A game-specific patch can provide textbox settings, or you can choose **Set text boundary** and trace the dialogue area on a screenshot.
 - When you export, LinguaGacha checks changed scripts and can reuse verified archives. Install one archive at a time and restore its backup from the same tool. Test on a copy of the game. Encryption support varies by release.
 
 **[Windows x64 · GitHub Actions](https://github.com/horse5g/LinguaGacha/actions/workflows/windows.yml)** — Choose a successful build for the commit you want and download the `LinguaGacha-Windows-x64` artifact. Extract the portable ZIP inside.
@@ -157,7 +157,11 @@ Codec versions and supported variants are documented upstream. [msg-tool v0.4.0-
 ### Proofread and verify a patch
 
 1. In **Proofreading**, open a dialogue row. The simulated textbox shows the current draft and speaker as you type. Empty drafts show the source. The speaker falls back to the original name.
-2. Overflow warnings are off by default. Only a game-specific patch with textbox settings can enable them. The generic preview scrolls freely. Engine detection, encryption profiles and generating a translation patch do not enable warnings.
+2. To check overflow, choose **Set text boundary** in the dialogue preview. Warnings stay off until you save a boundary or a game-specific patch supplies textbox settings.
+   - Use the sample or choose **Load screenshot** with a full frame from the game. Choose **Hide draft** to see the original lettering. Drag from outside the outline to draw a new rectangle around the usable text area. Leave out the speaker name, margins and advance icon.
+   - Drag inside to move the rectangle or use the lower-right corner to resize it. Adjust the position, dimensions, font size and line height in pixels. Choose **Show draft** if hidden. A red outline flags overflow.
+   - **Save boundary** stores the measurements locally for this project path and engine. The screenshot is temporary. **Turn off warnings** clears the manual boundary and disables warnings. **Use patch defaults** restores the game's settings when available.
+   - The preview estimates wrapping with the app's fonts. It leaves the translation unchanged. Verify the result in game, especially for custom fonts and control codes.
 3. Open **Context** to compare up to ten nonempty rows on each side within the same scene. Use the pencil to edit a nearby line. For KAG, context also stops at labels. **Follow choice** opens the first dialogue under a literal local target such as `[link target="*left"]Left[endlink]`. Re-import older KAG scripts to collect labels and links. Literal links such as `[link storage="route/left.ks" target="*start"]` also work between imported scripts relative to the current script in the same XP3 or loose folder tree. Match path spelling and case. Dynamic targets and compiled route logic are outside this view.
 4. Generate translated files. Each changed script is read back before writing. Rebuilt KIF, PFS, ARC and XP3 archives are checked for directory and script changes. Siglus packs are decoded again to compare scene order, string indices, kinds and text. A failed check stops that file from being written. Check the reported file, correct the draft and regenerate. Earlier output may still exist.
 5. Back up the originals and try the patch in a copy of the game. Check fonts, choices and scene transitions in play.

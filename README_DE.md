@@ -29,7 +29,7 @@ Beim Ordnerimport sucht die Anwendung nach SiglusEngine-Profilen und Schlüsseln
 **Schatztruhe → Visual-Novel-Werkzeuge** · `cli.exe vn --help`
 
 - Prüfe vor der Übersetzung die Kompatibilität. In gespeicherten Projekten kannst du abweichende Namen und Dialoge finden, Begriffe mit einem JSON-Wörterbuch abgleichen und eine Schrift auf fehlende Zeichen prüfen.
-- Die Dialogvorschau zeigt den Kontext. Statische KAG-Verweise führen auch in andere Skripte. Überlaufwarnungen bleiben deaktiviert, bis ein spielspezifischer Patch die Maße des Dialogfensters liefert.
+- Die Dialogvorschau zeigt den Kontext. Statische KAG-Verweise führen auch in andere Skripte. Überlaufwarnungen sind standardmäßig deaktiviert. Ein spielspezifischer Patch kann die Maße vorgeben, oder du kannst über **Textbereich festlegen** den Dialogbereich auf einem Screenshot markieren.
 - Der Export prüft geänderte Skripte und kann geprüfte Archive wiederverwenden. Installiere einzelne Archive oder stelle ihre Sicherung wieder her. Teste mit einer Spielkopie. Die Unterstützung verschlüsselter Archive hängt von der Spielversion ab.
 
 Bewahre `.linguagacha-patches` im Exportordner auf. Importiere ältere KAG-Skripte erneut, damit neue Auswahlziele erkannt werden.
