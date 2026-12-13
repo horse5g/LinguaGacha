@@ -134,6 +134,36 @@ describe("ProofreadingEditDialog", () => {
     return document.querySelector<HTMLDivElement>('[role="dialog"]')!;
   }
 
+  it("only checks overflow for game-specific textboxes and clears stale warnings", async () => {
+    const item = make_item({ dialogue: { scene: "intro.ks", label: "*home", target: "" } });
+    const dialog = await render_dialog({ item });
+    const box = dialog.querySelector<HTMLElement>(".proofreading-page__preview-box")!;
+    expect(box.textContent).toBe(item.dst);
+    expect(dialog.textContent).toContain("intro.ks | *home");
+
+    let height = 80;
+    Object.defineProperty(box.firstElementChild, "scrollHeight", { get: () => height });
+    const draft = (dst: string, item_override = item) =>
+      render_dialog({
+        item: item_override,
+        state: make_state({ draft_item: { dst, name_dst: "Aya" } }),
+      });
+    await draft("One\nTwo\nThree\nFour");
+    expect(dialog.textContent).toContain("Aya");
+    expect(dialog.textContent).not.toContain("proofreading_page.fields.dialogue_overflow");
+    const patched = make_item({
+      dialogue: { ...item.dialogue!, textbox: { width: 480, lines: 2, font_size: 20 } },
+    });
+    await draft("One\nTwo\nThree\nFour", patched);
+    expect(dialog.textContent).toContain("proofreading_page.fields.dialogue_overflow");
+    height = 60;
+    await draft("Short", patched);
+    expect(box.textContent).toBe("Short");
+    expect(dialog.textContent).not.toContain("proofreading_page.fields.dialogue_overflow");
+    await render_dialog();
+    expect(dialog.querySelector(".proofreading-page__preview-box")).toBeNull();
+  });
+
   it("保存按钮随草稿差异启用、姓名字段按需显示与跟随只读、保存中拦截 Escape", async () => {
     const on_save = vi.fn(async () => {});
     const on_change = vi.fn();

@@ -1,3 +1,4 @@
+import { DialoguePreview } from "./dialogue-preview";
 import { ProofreadingDetailLayout } from "./proofreading-detail-layout";
 import { type JSX, useEffect, useRef } from "react";
 import { BookOpenText, Braces, Eraser, ListChecks, RefreshCcw } from "lucide-react";
@@ -504,7 +505,9 @@ export function ProofreadingEditDialog(props: ProofreadingEditDialogProps): JSX.
         {/* 编辑区持续挂载，查看时只隐藏，保留选区和阅读位置。 */}
         <ProofreadingDetailLayout
           hidden={viewer_open}
-          file_label={file_path_label}
+          file_label={[file_path_label, item.dialogue?.scene, item.dialogue?.label]
+            .filter(Boolean)
+            .join(" | ")}
           file_actions={
             <div className="proofreading-page__dialog-file-actions">
               <AppButton
@@ -598,6 +601,13 @@ export function ProofreadingEditDialog(props: ProofreadingEditDialogProps): JSX.
             </>
           }
         >
+          {item.dialogue && (
+            <DialoguePreview
+              textbox={item.dialogue.textbox}
+              speaker={translation_name || source_name}
+              text={draft_item.dst || item.src}
+            />
+          )}
           <Card variant="group" className="proofreading-page__dialog-status-section">
             <h3 className="proofreading-page__dialog-status-title font-medium">
               {t("proofreading_page.fields.status")}

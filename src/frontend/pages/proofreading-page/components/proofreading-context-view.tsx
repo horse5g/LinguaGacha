@@ -125,6 +125,18 @@ export function ProofreadingContextView(props: ProofreadingContextViewProps): JS
                 <div className="proofreading-page__context-field proofreading-page__context-field--translation">
                   <dt>{t("proofreading_page.fields.translation")}</dt>
                   {render_context_text(translation_name, translation)}
+                  {item.branch && (
+                    <dd>
+                      <AppButton
+                        size="sm"
+                        variant="ghost"
+                        disabled={props.disabled}
+                        onClick={() => void props.on_open_item(item.branch!.row_id)}
+                      >
+                        {t("proofreading_page.action.follow_choice")} {item.branch.label}
+                      </AppButton>
+                    </dd>
+                  )}
                 </div>
               </dl>
             </li>

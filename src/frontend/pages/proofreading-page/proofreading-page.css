@@ -678,6 +678,53 @@
   flex: 0 0 32px;
 }
 
+.proofreading-page__dialog-form:has(.proofreading-page__preview) {
+  overflow-y: auto;
+}
+
+.proofreading-page__preview {
+  flex: none;
+  padding: 10px 16px;
+  border-radius: var(--radius);
+  background: var(--foreground);
+  color: var(--background);
+}
+
+.proofreading-page__preview-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  font-size: var(--ui-font-size-13);
+}
+
+.proofreading-page__preview-heading strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.proofreading-page__preview-heading [role="status"] {
+  margin-inline-start: auto;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--ui-warning) 65%, var(--background));
+}
+
+.proofreading-page__preview-box {
+  max-width: 576px;
+  height: 3lh;
+  margin: 4px auto 0;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+
+.proofreading-page__dialog-form:has(.proofreading-page__preview)
+  .proofreading-page__dialog-content-block {
+  min-height: 144px;
+}
+
 .proofreading-page__dialog-content-block {
   display: grid;
   min-height: 0;

@@ -31,6 +31,7 @@ describe("ProofreadingContextView", () => {
       { row_id: "19", row_number: 19, src: "前文", dst: "前译", name_src: "甲", name_dst: "A" },
       {
         row_id: "20",
+        branch: { label: "*door", row_id: "42" },
         row_number: 20,
         src: "目标 原文　含\t缩进",
         dst: "旧译文",
@@ -69,6 +70,11 @@ describe("ProofreadingContextView", () => {
     act(() => rendered.querySelectorAll<HTMLButtonElement>("button")[0]!.click());
     expect(on_open_item).toHaveBeenCalledWith("19");
 
+    const branch = [...rendered.querySelectorAll("button")].find((button) =>
+      button.textContent?.includes("*door"),
+    );
+    act(() => branch!.click());
+    expect(on_open_item).toHaveBeenLastCalledWith("42");
     render(true);
     expect(
       [...rendered.querySelectorAll<HTMLButtonElement>("button")].every((b) => b.disabled),

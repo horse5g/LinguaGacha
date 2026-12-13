@@ -66,6 +66,7 @@ export function create_proofreading_client_item(
   item: ProofreadingEvaluatedItem,
 ): ProofreadingClientItem {
   return structuredClone({
+    ...(item.dialogue && { dialogue: item.dialogue }),
     item_id: item.item_id,
     file_path: item.file_path,
     internal_file_path: item.internal_file_path,

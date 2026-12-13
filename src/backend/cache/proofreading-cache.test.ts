@@ -102,6 +102,49 @@ const create_change = (
 };
 
 describe("ProofreadingCache", () => {
+  it("ignores codec settings and incomplete game patches when choosing a textbox", async () => {
+    const textbox = { width: 640, lines: 4, font_size: 20 };
+    const items = [
+      { profile: 2, textbox },
+      { game_patch: { textbox } },
+      { game_patch: { game_id: "demo", textbox: { ...textbox, lines: -1 } } },
+      { game_patch: { game_id: "demo", textbox } },
+    ].map((extra_field, i) =>
+      create_item({ file_type: "SIGLUS", item_id: i + 1, row_number: i, extra_field }),
+    );
+    const cache = new ProofreadingCache({
+      cache: create_port({ items }),
+      workerClient: create_worker(),
+      reader: createProofreadingReader(),
+    });
+    await cache.sync();
+    const result = await cache.itemsByRowIds({ row_ids: ["1", "2", "3", "4"] });
+    expect(result.data.map((row) => row.dialogue?.textbox)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      textbox,
+    ]);
+  });
+  it("passes scene and choice metadata to the editor without private archive fields", async () => {
+    const item = create_item({
+      file_type: "KIRIKIRI",
+      tag: "intro.ks",
+      extra_field: { member: 9, line: 0, label: "*menu", target: "*door" },
+    });
+    const cache = new ProofreadingCache({
+      cache: create_port({ items: [item] }),
+      workerClient: create_worker(),
+      reader: createProofreadingReader(),
+    });
+    await cache.sync();
+    const result = await cache.itemsByRowIds({ row_ids: ["1"] });
+    expect(result.data[0]?.dialogue).toEqual({
+      scene: "intro.ks",
+      label: "*menu",
+      target: "*door",
+    });
+  });
   it("rawItem 克隆隔离嵌套字段、缺失报错、不触发评估且采集恢复后修订", () => {
     const extra_field = { nested: { values: [1, false, null, '{"nested":true}'] } };
     const item = create_item({ dst: "", name_src: "角色", extra_field });

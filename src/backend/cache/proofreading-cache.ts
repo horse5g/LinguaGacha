@@ -4,6 +4,7 @@ import type { ComputeWorkerClient } from "../worker/compute-worker-client";
 import type { CacheReadPort } from "./cache-types";
 import * as AppErrors from "../../shared/error";
 import type { ProjectItemPublicRecord } from "../../domain/item";
+import type { DialogueTextbox } from "../../shared/proofreading/proofreading-types";
 import { read_json_record } from "../../domain/json";
 import type {
   ProofreadingContextQuery,
@@ -293,7 +294,19 @@ export class ProofreadingCache {
    * 将基础 item 缓存收窄为校对列表需要的稳定字段。
    */
   private to_runtime_item(item: ProjectItemPublicRecord): ProofreadingItemRecord {
+    const vn = ["KIRIKIRI", "ADVHD", "CATSYSTEM2", "ARTEMIS", "SIGLUS"].includes(item.file_type);
+    const metadata = vn ? read_json_record(item.extra_field) : {};
+    const extra = item.file_type === "KIRIKIRI" ? metadata : {};
+    const textbox = read_patch_textbox(metadata["game_patch"]);
     return {
+      ...(vn && {
+        dialogue: {
+          ...(textbox && { textbox }),
+          scene: item.tag,
+          label: typeof extra["label"] === "string" ? extra["label"] : "",
+          target: typeof extra["target"] === "string" ? extra["target"] : "",
+        },
+      }),
       item_id: item.item_id,
       file_path: item.file_path,
       internal_file_path: this.read_internal_file_path(item),
@@ -316,4 +329,24 @@ export class ProofreadingCache {
     const value = read_json_record(extra["epub"])["doc_path"];
     return typeof value === "string" && value !== "" ? value : null;
   }
+}
+
+// Only a game-specific importer can opt a row in. Codec profiles and archive names
+// carry no information about the dimensions of the game's dialogue window.
+function read_patch_textbox(value: unknown): DialogueTextbox | undefined {
+  const patch = read_json_record(value);
+  const game = patch["game_id"];
+  if (typeof game !== "string" || !game.trim()) return;
+  const { width, lines, font_size } = read_json_record(patch["textbox"]);
+  if (
+    typeof width !== "number" ||
+    typeof lines !== "number" ||
+    typeof font_size !== "number" ||
+    ![width, lines, font_size].every((n) => Number.isSafeInteger(n) && n > 0) ||
+    width > 16384 ||
+    lines > 256 ||
+    font_size > 512
+  )
+    return;
+  return { width, lines, font_size };
 }

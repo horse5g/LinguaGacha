@@ -987,7 +987,11 @@ export function createProofreadingReader() {
           if (item === undefined) {
             continue;
           }
-          if (item.file_path !== target_item.file_path) {
+          if (
+            item.file_path !== target_item.file_path ||
+            item.dialogue?.scene !== target_item.dialogue?.scene ||
+            item.dialogue?.label !== target_item.dialogue?.label
+          ) {
             break;
           }
           if (item.src.trim() === "") {
@@ -1003,13 +1007,38 @@ export function createProofreadingReader() {
         }
       }
 
+      // Resolve only visible choices, in script order even when the table is sorted or filtered.
+      const destinations = new Map<string, string>();
+      const targets = new Set(
+        context_item_ids
+          .map((id) => current_state.item_by_id.get(id)?.dialogue?.target)
+          .filter(Boolean),
+      );
+      if (targets.size) {
+        for (const id of natural_row_ids) {
+          const row = current_state.item_by_id.get(id);
+          if (
+            !row?.dialogue ||
+            row.file_path !== target_item.file_path ||
+            row.dialogue.scene !== target_item.dialogue?.scene ||
+            !row.src.trim()
+          )
+            continue;
+          const label = row.dialogue.label;
+          if (targets.delete(label)) destinations.set(label, id);
+          if (!targets.size) break;
+        }
+      }
       return context_item_ids.flatMap((item_id) => {
         const item = current_state.item_by_id.get(item_id);
         if (item === undefined) {
           return [];
         }
+        const label = item.dialogue?.target;
+        const destination = label && destinations.get(label);
         return [
           {
+            ...(destination && { branch: { label, row_id: destination } }),
             row_id: build_proofreading_row_id(item.item_id),
             row_number: item.row_number,
             src: item.src,

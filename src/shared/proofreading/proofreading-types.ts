@@ -85,7 +85,16 @@ export type ProofreadingFilterOptions = {
   include_without_glossary_miss: boolean;
 };
 
+export type DialogueTextbox = Readonly<{ width: number; lines: number; font_size: number }>;
+type DialogueLocation = Readonly<{
+  scene: string;
+  label: string;
+  target: string;
+  textbox?: DialogueTextbox;
+}>;
+
 export type ProofreadingItem = ProofreadingFileRef & {
+  dialogue?: DialogueLocation;
   item_id: number | string;
   row_number: number;
   src: string;
@@ -98,6 +107,7 @@ export type ProofreadingItem = ProofreadingFileRef & {
 };
 
 export type ProofreadingItemRecord = ProofreadingFileRef & {
+  dialogue?: DialogueLocation;
   item_id: number;
   row_number: number;
   src: string;
@@ -116,6 +126,7 @@ export type ProofreadingEvaluatedItem = ProofreadingItemRecord & ProofreadingEva
 
 // 上下文视图只跨层传输连续阅读需要的字段，不携带列表警告和压缩投影。
 export type ProofreadingContextItem = {
+  branch?: Readonly<{ label: string; row_id: string }>;
   row_id: string;
   row_number: number;
   src: string;

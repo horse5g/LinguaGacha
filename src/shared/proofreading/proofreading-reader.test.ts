@@ -393,6 +393,28 @@ describe("proofreading-reader", () => {
     expect(reader.resolve_row_index({ view_id: gui_view.view_id, row_id: "5" })).toBe(1);
   });
 
+  it("resolves choices within their own script and stops at label and member boundaries", () => {
+    const reader = createProofreadingReader();
+    const line = (id: number, scene: string, label: string, target = "") => ({
+      ...item(id),
+      file_type: "KIRIKIRI",
+      dialogue: { scene, label, target },
+    });
+    sync(reader, [
+      line(1, "other.ks", "*yes"),
+      line(2, "a.ks", "*start"),
+      line(3, "a.ks", "*start", "*yes"),
+      line(4, "a.ks", "*no", "*absent"),
+      line(5, "a.ks", "*yes"),
+      line(6, "b.ks", "*yes"),
+    ]);
+    const context = reader.read_context_items({ row_id: "3" });
+    expect(context.map((row) => row.row_id)).toEqual(["2", "3"]);
+    expect(context[1]?.branch).toEqual({ label: "*yes", row_id: "5" });
+    expect(reader.read_context_items({ row_id: "4" })[0]?.branch).toBeUndefined();
+    expect(reader.read_context_items({ row_id: "5" })).toHaveLength(1);
+  });
+
   it("上下文跳过空行、止步于同文件边界、前后各最多十条且计入 EXCLUDED", () => {
     const reader = createProofreadingReader();
     const state = sync(reader, [
