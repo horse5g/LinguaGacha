@@ -4,6 +4,19 @@ import type { LocaleMessageSchema } from "../../types";
 export const de_de_toolbox_page = {
   title: "Schatztruhe",
   vn: {
+    patches: "Patches",
+    game: "Spielarchiv",
+    patch: "Erstellter Patch",
+    install: "Patch installieren",
+    restore: "Original wiederherstellen",
+    backup: "Sicherung",
+    installed: "Patch installiert",
+    restored: "Original wiederhergestellt",
+    patch_hint:
+      "Schließe das Spiel und wähle das Archiv im Spielordner. Wähle zur Installation auch den passenden Patch im ursprünglichen Exportordner.",
+    replace: "Dieses Spielarchiv sichern und ersetzen?",
+    revert: "Den installierten Patch durch die geprüfte Sicherung ersetzen?",
+
     review: "Übersetzung prüfen",
     project: "Projekt (.lg)",
     font: "Schrift (.ttf oder .otf, optional)",

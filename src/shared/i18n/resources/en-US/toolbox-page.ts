@@ -4,6 +4,19 @@ import type { LocaleMessageSchema } from "../../types";
 export const en_us_toolbox_page = {
   title: "Treasure Box",
   vn: {
+    patches: "Patches",
+    game: "Game archive",
+    patch: "Generated patch",
+    install: "Install patch",
+    restore: "Restore original",
+    backup: "Backup",
+    installed: "Patch installed",
+    restored: "Original restored",
+    patch_hint:
+      "Close the game. Choose the archive in the game folder. For installation, also select the matching patch in its original export folder.",
+    replace: "Back up and replace this game archive?",
+    revert: "Replace the installed patch with its verified backup?",
+
     review: "Translation review",
     project: "Project (.lg)",
     font: "Font (.ttf or .otf, optional)",

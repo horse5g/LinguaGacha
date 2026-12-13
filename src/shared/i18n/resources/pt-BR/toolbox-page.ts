@@ -4,6 +4,19 @@ import type { LocaleMessageSchema } from "../../types";
 export const pt_br_toolbox_page = {
   title: "Baú de tesouros",
   vn: {
+    patches: "Patches",
+    game: "Arquivo do jogo",
+    patch: "Patch gerado",
+    install: "Instalar patch",
+    restore: "Restaurar original",
+    backup: "Backup",
+    installed: "Patch instalado",
+    restored: "Original restaurado",
+    patch_hint:
+      "Feche o jogo e escolha o arquivo da pasta do jogo. Para instalar, escolha também o patch correspondente na pasta de exportação original.",
+    replace: "Fazer backup e substituir este arquivo do jogo?",
+    revert: "Substituir o patch instalado pelo backup verificado?",
+
     review: "Revisão",
     project: "Projeto (.lg)",
     font: "Fonte (.ttf ou .otf, opcional)",

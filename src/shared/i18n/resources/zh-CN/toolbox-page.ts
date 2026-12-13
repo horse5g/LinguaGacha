@@ -1,6 +1,18 @@
 export const zh_cn_toolbox_page = {
   title: "百宝箱",
   vn: {
+    patches: "补丁",
+    game: "游戏封包",
+    patch: "已生成的补丁",
+    install: "安装补丁",
+    restore: "恢复原件",
+    backup: "备份",
+    installed: "已安装补丁",
+    restored: "已恢复原件",
+    patch_hint: "请关闭游戏并选择游戏目录中的封包。安装时还需选择原导出目录中对应的补丁。",
+    replace: "备份并替换此游戏封包？",
+    revert: "使用已验证的备份还原已安装的补丁？",
+
     review: "译文检查",
     project: "工程 (.lg)",
     font: "字体（.ttf 或 .otf，可选）",

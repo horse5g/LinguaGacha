@@ -4,6 +4,19 @@ import type { LocaleMessageSchema } from "../../types";
 export const ja_jp_toolbox_page = {
   title: "宝箱",
   vn: {
+    patches: "パッチ",
+    game: "ゲームのアーカイブ",
+    patch: "生成済みパッチ",
+    install: "パッチを適用",
+    restore: "元に戻す",
+    backup: "バックアップ",
+    installed: "適用しました",
+    restored: "復元しました",
+    patch_hint:
+      "ゲームを終了してゲーム内のアーカイブを選択してください。適用時は元の出力フォルダーから対応するパッチも選択してください。",
+    replace: "このアーカイブをバックアップして置き換えますか？",
+    revert: "検証済みのバックアップから復元しますか？",
+
     review: "訳文チェック",
     project: "プロジェクト (.lg)",
     font: "フォント（.ttf または .otf、任意）",

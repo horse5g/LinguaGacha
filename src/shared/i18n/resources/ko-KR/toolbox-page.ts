@@ -4,6 +4,19 @@ import type { LocaleMessageSchema } from "../../types";
 export const ko_kr_toolbox_page = {
   title: "보물상자",
   vn: {
+    patches: "패치",
+    game: "게임 아카이브",
+    patch: "생성한 패치",
+    install: "패치 설치",
+    restore: "원본 복원",
+    backup: "백업",
+    installed: "패치 설치 완료",
+    restored: "원본 복원 완료",
+    patch_hint:
+      "게임을 종료하고 게임 폴더의 아카이브를 선택하세요. 설치 시 원래 내보낸 폴더에서 해당 패치도 선택하세요.",
+    replace: "게임 아카이브를 백업하고 교체할까요?",
+    revert: "검증된 백업으로 복원할까요?",
+
     review: "번역 검토",
     project: "프로젝트 (.lg)",
     font: "글꼴 (.ttf 또는 .otf, 선택)",

@@ -3,6 +3,8 @@ import { ScanSearch, ListChecks } from "lucide-react";
 import { useI18n } from "@frontend/app/locale/locale-context";
 import { useTool } from "./use-vn-tool";
 import { PathField, CopyReport } from "./controls";
+import { Patches } from "./patches";
+import { PackageCheck } from "lucide-react";
 import { Review } from "./review";
 import { Card } from "@frontend/widgets/card/card";
 import { AppButton } from "@frontend/widgets/app-button";
@@ -112,7 +114,7 @@ function Inspection() {
 }
 
 export function VisualNovelPage(): JSX.Element {
-  const [mode, setMode] = useState<"inspect" | "review">("inspect");
+  const [mode, setMode] = useState<"inspect" | "review" | "patches">("inspect");
   const { t } = useI18n();
   return (
     <div className="vn-page page-shell page-shell--full">
@@ -134,6 +136,17 @@ export function VisualNovelPage(): JSX.Element {
             <ListChecks aria-hidden="true" />
             {t("toolbox_page.vn.review")}
           </AppButton>
+          <AppButton
+            variant={mode === "patches" ? "secondary" : "ghost"}
+            aria-pressed={mode === "patches"}
+            onClick={() => setMode("patches")}
+          >
+            <PackageCheck aria-hidden="true" />
+            {t("toolbox_page.vn.patches")}
+          </AppButton>
+        </div>
+        <div className="vn-pane" hidden={mode !== "patches"}>
+          <Patches />
         </div>
         <div className="vn-pane" hidden={mode !== "inspect"}>
           <Inspection />

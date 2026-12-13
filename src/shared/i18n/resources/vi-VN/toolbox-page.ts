@@ -4,6 +4,19 @@ import type { LocaleMessageSchema } from "../../types";
 export const vi_vn_toolbox_page = {
   title: "Hộp công cụ",
   vn: {
+    patches: "Bản vá",
+    game: "Tệp game",
+    patch: "Bản vá đã tạo",
+    install: "Cài bản vá",
+    restore: "Khôi phục bản gốc",
+    backup: "Bản sao lưu",
+    installed: "Đã cài bản vá",
+    restored: "Đã khôi phục",
+    patch_hint:
+      "Đóng game và chọn tệp trong thư mục game. Để cài đặt, hãy chọn thêm bản vá tương ứng trong thư mục xuất ban đầu.",
+    replace: "Sao lưu và thay thế tệp game này?",
+    revert: "Thay bản vá bằng bản sao lưu đã xác minh?",
+
     review: "Rà soát bản dịch",
     project: "Dự án (.lg)",
     font: "Phông chữ (.ttf hoặc .otf, tùy chọn)",

@@ -3,6 +3,29 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { create_desktop_bridge_api_mock } from "../../../test/desktop-bridge-mock";
 import { VisualNovelPage } from "./page";
+import type { ReactNode } from "react";
+vi.mock("@frontend/widgets/app-alert-dialog", () => ({
+  AppConfirmDialog: ({
+    open,
+    onClose,
+    onConfirm,
+    description,
+    confirmDelay,
+  }: {
+    open: boolean;
+    onClose: () => void;
+    onConfirm: () => void;
+    description: ReactNode;
+    confirmDelay: boolean;
+  }) =>
+    open && confirmDelay ? (
+      <div role="dialog">
+        {description}
+        <button onClick={onConfirm}>confirm</button>
+        <button onClick={onClose}>cancel</button>
+      </div>
+    ) : null,
+}));
 const api = vi.hoisted(() => vi.fn());
 const error = vi.hoisted(() => vi.fn());
 vi.mock("@frontend/app/desktop/desktop-api", () => ({ api_fetch: api }));
@@ -96,4 +119,46 @@ it("reviews selected project with optional checks, keeping results across tabs",
   await click("inspect");
   await click("review");
   for (const text of ["Gate", "#8", "U+0058"]) expect(container.textContent).toContain(text);
+});
+
+it("shows the exact paths, permits cancel and restores without a patch selection", async () => {
+  await click("patches");
+  expect(button("install").disabled).toBe(true);
+  const game = "D:/Game/data.xp3",
+    patch = "D:/export/Game/data.xp3";
+  source
+    .mockResolvedValueOnce({ canceled: false, paths: [game] })
+    .mockResolvedValueOnce({ canceled: false, paths: [patch] });
+  await click("game");
+  await click("restore");
+  await act(async () =>
+    container.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')[1]!.click(),
+  );
+  expect(api).not.toHaveBeenCalled();
+  await click("patch");
+  await click("install");
+  const dialog = container.querySelector('[role="dialog"]')!;
+  expect(dialog.textContent).toContain(game);
+  expect(dialog.textContent).toContain(patch);
+  expect(api).not.toHaveBeenCalled();
+  api.mockResolvedValueOnce({ installed: game, backup: game + ".lg-backup" });
+  await act(async () => dialog.querySelector("button")!.click());
+  expect(api).toHaveBeenCalledWith("/api/toolbox/vn/patch", {
+    action: "install",
+    game,
+    patch,
+    confirmed: true,
+  });
+  expect(container.textContent).toContain(game + ".lg-backup");
+  await click("restore");
+  api.mockResolvedValueOnce({ restored: game });
+  await act(async () =>
+    container.querySelector<HTMLButtonElement>('[role="dialog"] button')!.click(),
+  );
+  expect(api).toHaveBeenLastCalledWith("/api/toolbox/vn/patch", {
+    action: "restore",
+    game,
+    confirmed: true,
+  });
+  expect(container.textContent).toContain("toolbox_page.vn.restored");
 });
